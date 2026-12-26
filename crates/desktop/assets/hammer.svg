@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="220" viewBox="0 0 180 220">
+  <defs>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fbfeff"/><stop offset=".13" stop-color="#b1c9da"/>
+      <stop offset=".4" stop-color="#627987"/><stop offset=".55" stop-color="#394e61"/>
+      <stop offset=".59" stop-color="#95b0c1"/><stop offset=".9" stop-color="#445360"/>
+      <stop offset="1" stop-color="#222e3e"/>
+    </linearGradient>
+    <linearGradient id="cheek" x1="0" y1="0" x2="1" y2=".6">
+      <stop stop-color="#4a647a"/><stop offset=".4" stop-color="#91aabf"/>
+      <stop offset=".57" stop-color="#c2d6e2"/><stop offset="1" stop-color="#5c7285"/>
+    </linearGradient>
+    <linearGradient id="ash">
+      <stop stop-color="#8d3911"/><stop offset=".12" stop-color="#df6c1a"/>
+      <stop offset=".31" stop-color="#ffcd66"/><stop offset=".55" stop-color="#ff9f23"/>
+      <stop offset=".82" stop-color="#d0570b"/><stop offset="1" stop-color="#69260b"/>
+    </linearGradient>
+    <linearGradient id="rubber">
+      <stop stop-color="#0e141d"/><stop offset=".18" stop-color="#3c4d5e"/>
+      <stop offset=".36" stop-color="#6a7783"/><stop offset=".49" stop-color="#394552"/>
+      <stop offset=".79" stop-color="#1b2430"/><stop offset="1" stop-color="#0c101a"/>
+    </linearGradient>
+  </defs>
+  <!-- Hickory shaft and inset grip. The striking face is at (8,44). -->
+  <g stroke="#101924" stroke-width="3" stroke-linejoin="round">
+    <path fill="url(#ash)" d="M57 29 87 27C92 87 78 115 96 196Q97 208 88 210L67 211Q60 211 60 203C64 145 64 100 57 29Z"/>
+    <path fill="#142232" d="M59 69 88 67 87 76 60 79Z"/>
+    <path fill="url(#rubber)" d="M61 128 85 121Q88 120 88 125L89 148Q91 176 97 199Q99 207 93 210L67 213Q57 213 58 205L61 177Z"/>
+  </g>
+  <path fill="none" stroke="#ffdc81" stroke-width="2" d="M66 81Q70 103 68 122"/>
+  <path fill="none" stroke="#913707" stroke-width="1.4" d="M80 79Q76 96 81 116M75 92 76 113"/>
+  <path fill="none" stroke="#0d1621" stroke-width="3" d="M62 140 87 133M62 150 88 143M62 160 89 153M61 170 90 163M61 180 92 173M60 190 94 183M59 200 96 193"/>
+  <path fill="none" stroke="#9cadb7" stroke-width="1" d="M65 141 78 137M65 151 78 147M65 161 79 157M65 171 79 167M65 181 80 177M65 191 81 187M65 201 82 197"/>
+  <path fill="none" stroke="#ffae25" stroke-width="4" d="M62 132 86 125M62 207 94 202"/>
+  <!-- Forged head and split claw. -->
+  <path fill="#151f2b" stroke="#0c121b" stroke-width="3" stroke-linejoin="round" d="M87 25Q151 12 173 63L150 54Q132 42 110 47L90 62Z"/>
+  <path fill="url(#steel)" stroke="#0b131c" stroke-width="3" stroke-linejoin="round" d="M20 24 32 24Q50 38 55 18L61 13 93 12C123 12 149 31 163 73L153 68Q124 37 97 57L91 71 57 72 51 59Q43 52 32 64L20 64Z"/>
+  <path fill="#e5f4ff" d="M55 22 63 15 93 14Q132 16 151 52 123 20 96 23L63 25Z"/>
+  <path fill="url(#cheek)" stroke="#374956" stroke-width="1.7" d="M55 24 95 22 97 54 89 65 59 66 52 53Z"/>
+  <path fill="none" stroke="#e0eef7" stroke-width="1.8" d="M55 51 57 26 93 24M102 50Q130 34 154 64"/>
+  <path fill="#233341" d="M66 35 75 42 67 50 63 47 69 42 63 38ZM76 47H87V51H76Z"/>
+  <path fill="#dcf3ff" d="M66 35 75 42 66 36 63 38ZM76 51H87V52H76Z"/>
+  <path fill="url(#steel)" stroke="#101924" stroke-width="3" d="M12 22H28L34 27V61L28 66H12Q5 60 8 31Z"/>
+  <ellipse cx="12" cy="44" rx="6" ry="21" fill="url(#cheek)" stroke="#172837" stroke-width="2"/>
+  <path fill="none" stroke="#effaff" stroke-width="2.5" d="M8 49Q7 33 12 24H27M20 63H28L31 60"/>
+</svg>

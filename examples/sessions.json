@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "sessions": [
+    {
+      "id": "session-1",
+      "name": "Linux lab (example)",
+      "folder": "Examples",
+      "host": "linux.example.invalid",
+      "port": 22,
+      "settings": { "protocol": "ssh", "username": "operator", "identity_file": null }
+    },
+    {
+      "id": "session-2",
+      "name": "Windows lab (example)",
+      "folder": "Examples",
+      "host": "windows.example.invalid",
+      "port": 3389,
+      "settings": { "protocol": "rdp", "username": "", "domain": "", "dynamic_resolution": true, "clipboard": true }
+    }
+  ]
+}

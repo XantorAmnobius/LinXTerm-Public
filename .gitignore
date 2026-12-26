@@ -1,0 +1,14 @@
+/target/
+/crates/smb-bridge/target/
+/crates/browser-hook/target/
+/.qt/
+/.tools/
+/dist/
+*.user
+**/.qmlls.ini
+__pycache__/
+*.pyc
+.env
+.env.*
+*.log
+*.endpoint

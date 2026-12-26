@@ -1,0 +1,523 @@
+{
+  "format": "linxterm-editor-languages",
+  "version": 1,
+  "auto_indent": true,
+  "colours": {
+    "keyword": {"dark": "#6fb3e8", "light": "#0b5cad"},
+    "type": {"dark": "#c3a6e8", "light": "#6b3fa0"},
+    "string": {"dark": "#d69d85", "light": "#a3401f"},
+    "comment": {"dark": "#7fa86a", "light": "#3a7a2a"},
+    "number": {"dark": "#b5cea8", "light": "#1b7a5a"},
+    "name": {"dark": "#a6d8f0", "light": "#0e6680"},
+    "added": {"dark": "#8fd08a", "light": "#1d6b2a"},
+    "removed": {"dark": "#f08a80", "light": "#a8231c"}
+  },
+  "languages": [
+    {
+      "id": "shell",
+      "name": "Shell script",
+      "files": ["*.sh", "*.bash", "*.zsh", "*.ksh", "*.ash", "*.profile", "*.env", ".env", ".env.*", ".bashrc", ".bash_profile", ".bash_aliases", ".bash_logout", ".profile", ".zshrc", ".zprofile", ".kshrc", "PKGBUILD"],
+      "first_line": "^#!.*\\b(ba|z|k|da|a)?sh\\b",
+      "keywords": ["if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac", "in", "function", "return", "local", "export", "readonly", "declare", "typeset", "unset", "shift", "exit", "break", "continue", "select", "set", "trap", "source", "eval", "exec"],
+      "names": ["echo", "printf", "cd", "test", "read", "true", "false", "alias"],
+      "strings": ["\"", "'"],
+      "comments": ["#"],
+      "comment_after_space": true,
+      "rules": [
+        {"match": "\\$\\{[^}]*\\}|\\$[A-Za-z_][A-Za-z0-9_]*|\\$[0-9#?@*$!-]", "colour": "name", "over_strings": true}
+      ],
+      "indent": {"size": 4, "more_after": "(\\b(then|do|else|in)|[\\[{(])\\s*(#.*)?$"}
+    },
+    {
+      "id": "powershell",
+      "name": "PowerShell",
+      "files": ["*.ps1", "*.psm1", "*.psd1"],
+      "first_line": "^#!.*\\bpwsh\\b",
+      "ignore_case": true,
+      "keywords": ["if", "else", "elseif", "switch", "for", "foreach", "while", "do", "until", "break", "continue", "return", "function", "filter", "param", "begin", "process", "end", "try", "catch", "finally", "throw", "trap", "class", "enum", "using", "in", "exit", "default"],
+      "strings": ["\"", "'"],
+      "escape": "`",
+      "comments": ["#"],
+      "block_comments": [["<#", "#>"]],
+      "rules": [
+        {"match": "\\$(\\{[^}]*\\}|[A-Za-z_][A-Za-z0-9_:]*|[?^$])", "colour": "name", "over_strings": true},
+        {"match": "(?<=\\s)-[A-Za-z]+\\b", "colour": "type"},
+        {"match": "\\b[A-Z][A-Za-z]+-[A-Z][A-Za-z0-9]+\\b", "colour": "type"}
+      ],
+      "indent": {"size": 4, "more_after": "[\\[{(]\\s*$"}
+    },
+    {
+      "id": "batch",
+      "name": "Windows batch file",
+      "files": ["*.bat", "*.cmd"],
+      "ignore_case": true,
+      "keywords": ["if", "else", "for", "in", "do", "not", "exist", "defined", "errorlevel", "goto", "call", "exit", "set", "setlocal", "endlocal", "shift", "echo", "pause", "start", "cd", "pushd", "popd", "equ", "neq", "lss", "leq", "gtr", "geq"],
+      "strings": ["\""],
+      "escape": "",
+      "rules": [
+        {"match": "%~?[A-Za-z0-9_:~=,-]+%?|![A-Za-z0-9_]+!", "colour": "name", "over_strings": true},
+        {"match": "^\\s*:[A-Za-z0-9_]+", "colour": "type"},
+        {"match": "^\\s*(@?[Rr][Ee][Mm]\\b|::).*$", "colour": "comment", "over_strings": true}
+      ],
+      "indent": {"size": 4, "more_after": "\\(\\s*$"}
+    },
+    {
+      "id": "python",
+      "name": "Python",
+      "files": ["*.py", "*.pyw", "*.pyi", "SConstruct", "SConscript", "wscript"],
+      "first_line": "^#!.*\\bpython[0-9.]*\\b",
+      "keywords": ["and", "as", "assert", "async", "await", "break", "case", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "match", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield", "None", "True", "False"],
+      "types": ["int", "float", "str", "bytes", "bool", "list", "dict", "set", "tuple", "object", "type", "Exception"],
+      "names": ["self", "cls", "print", "len", "range", "open", "super", "isinstance"],
+      "strings": ["\"", "'"],
+      "long_strings": ["\"\"\"", "'''"],
+      "comments": ["#"],
+      "rules": [
+        {"match": "^\\s*@[A-Za-z_][A-Za-z0-9_.]*", "colour": "name"}
+      ],
+      "indent": {"size": 4, "more_after": "(:|[\\[{(])\\s*(#.*)?$", "less_after": "^\\s*(return|pass|break|continue|raise)\\b[^\\[{(]*$"}
+    },
+    {
+      "id": "json",
+      "name": "JSON",
+      "files": ["*.json", "*.jsonc", "*.json5", "*.webmanifest", "*.ipynb", "*.geojson", ".eslintrc", ".prettierrc"],
+      "keywords": ["true", "false", "null"],
+      "strings": ["\""],
+      "comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "rules": [
+        {"match": "\"(\\\\.|[^\"\\\\])*\"(?=\\s*:)", "colour": "name", "over_strings": true}
+      ],
+      "indent": {"size": 2, "more_after": "[\\[{]\\s*$"}
+    },
+    {
+      "id": "yaml",
+      "name": "YAML",
+      "files": ["*.yml", "*.yaml", ".clang-format", ".clang-tidy"],
+      "first_line": "^(---\\s*$|%YAML)",
+      "keywords": ["true", "false", "yes", "no", "on", "off", "null"],
+      "strings": ["\"", "'"],
+      "comments": ["#"],
+      "comment_after_space": true,
+      "rules": [
+        {"match": "^\\s*(-\\s+)*[^\\s:#\\'\"][^:#]*(?=:(\\s|$))", "colour": "name"},
+        {"match": "[&*][A-Za-z0-9_-]+", "colour": "type"}
+      ],
+      "indent": {"size": 2, "more_after": "(:|:\\s*[|>][-+0-9]*)\\s*(#.*)?$"}
+    },
+    {
+      "id": "toml",
+      "name": "TOML",
+      "files": ["*.toml", "Pipfile", "Cargo.lock", "poetry.lock"],
+      "keywords": ["true", "false"],
+      "strings": ["\"", "'"],
+      "long_strings": ["\"\"\"", "'''"],
+      "comments": ["#"],
+      "rules": [
+        {"match": "^\\s*\\[[^\\]]*\\]+", "colour": "keyword"},
+        {"match": "^\\s*[A-Za-z0-9_.\"\\'-]+(?=\\s*=)", "colour": "name"}
+      ],
+      "indent": {"size": 2, "more_after": "[\\[{]\\s*$"}
+    },
+    {
+      "id": "config",
+      "name": "Settings file",
+      "files": ["*.conf", "*.cfg", "*.ini", "*.service", "*.socket", "*.timer", "*.mount", "*.target", "*.properties", "*.cnf", "*.desktop", "*.inf", "*.reg", "*.repo", ".gitconfig", ".npmrc", ".editorconfig", "sshd_config", "ssh_config"],
+      "strings": ["\""],
+      "rules": [
+        {"match": "^\\s*[^=:#;\\s][^=:#;]*(?=\\s*[=:])", "colour": "name"},
+        {"match": "^\\s*\\[[^\\]]*\\]", "colour": "keyword"},
+        {"match": "^\\s*[#;].*$", "colour": "comment", "over_strings": true}
+      ],
+      "indent": {"size": 4, "more_after": "\\{\\s*$"}
+    },
+    {
+      "id": "nginx",
+      "name": "nginx settings",
+      "files": ["nginx.conf", "*.nginx", "*.vhost"],
+      "keywords": ["server", "location", "upstream", "http", "events", "if", "return", "rewrite", "set", "include", "listen", "server_name", "root", "proxy_pass", "ssl_certificate", "ssl_certificate_key", "try_files", "index", "error_page", "access_log", "error_log", "on", "off"],
+      "strings": ["\"", "'"],
+      "comments": ["#"],
+      "rules": [
+        {"match": "\\$[A-Za-z_][A-Za-z0-9_]*", "colour": "name", "over_strings": true}
+      ],
+      "indent": {"size": 4, "more_after": "[\\[{(]\\s*$"}
+    },
+    {
+      "id": "markup",
+      "name": "HTML and XML",
+      "files": ["*.xml", "*.html", "*.htm", "*.xhtml", "*.svg", "*.xaml", "*.plist", "*.xsd", "*.xsl", "*.xslt", "*.csproj", "*.vcxproj", "*.props", "*.targets", "*.config", "*.wxs", "*.ui", "*.vue", "*.svelte"],
+      "first_line": "(?i)^\\s*(<\\?xml|<!doctype html|<html)",
+      "numbers": false,
+      "strings": [],
+      "block_comments": [["<!--", "-->"]],
+      "rules": [
+        {"match": "</?[A-Za-z][A-Za-z0-9:_.-]*|/?>|<[?!][A-Za-z]+|\\?>", "colour": "keyword"},
+        {"match": "\\b[A-Za-z_:][A-Za-z0-9_:.-]*(?==[\"\\'])", "colour": "name"},
+        {"match": "(?<==)(\"[^\"]*\"|\\'[^\\']*\\')", "colour": "string"},
+        {"match": "&[A-Za-z0-9#]+;", "colour": "number"}
+      ],
+      "indent": {"size": 2, "more_after": "<(?!(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)\\b)[A-Za-z][^<>/]*>\\s*$"}
+    },
+    {
+      "id": "css",
+      "name": "CSS",
+      "files": ["*.css", "*.scss", "*.less", "*.sass"],
+      "keywords": ["@media", "@import", "@font-face", "@keyframes", "@supports", "@layer", "@use", "@mixin", "@include", "!important"],
+      "strings": ["\"", "'"],
+      "block_comments": [["/*", "*/"]],
+      "rules": [
+        {"match": "[A-Za-z-]+(?=\\s*:[^:])", "colour": "name"},
+        {"match": "#[0-9A-Fa-f]{3,8}\\b", "colour": "number"},
+        {"match": "(^|[\\s,>+~])[.#][A-Za-z_][A-Za-z0-9_-]*", "colour": "type"},
+        {"match": "(?<!:)//.*$", "colour": "comment"}
+      ],
+      "indent": {"size": 2, "more_after": "[{(]\\s*$"}
+    },
+    {
+      "id": "javascript",
+      "name": "JavaScript",
+      "files": ["*.js", "*.mjs", "*.cjs", "*.jsx"],
+      "first_line": "^#!.*\\b(node|deno|bun)\\b",
+      "keywords": ["break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else", "export", "extends", "finally", "for", "from", "function", "if", "import", "in", "instanceof", "let", "new", "of", "return", "static", "super", "switch", "this", "throw", "try", "typeof", "var", "void", "while", "with", "yield", "async", "await", "get", "set", "true", "false", "null", "undefined"],
+      "types": ["Array", "Boolean", "Date", "Error", "Map", "Math", "Number", "Object", "Promise", "RegExp", "Set", "String", "Symbol", "JSON"],
+      "names": ["console", "window", "document", "module", "require", "exports"],
+      "strings": ["\"", "'"],
+      "long_strings": ["`"],
+      "comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "indent": {"size": 2, "more_after": "([\\[{(]|=>)\\s*$"}
+    },
+    {
+      "id": "typescript",
+      "name": "TypeScript",
+      "like": "javascript",
+      "files": ["*.ts", "*.tsx", "*.mts", "*.cts"],
+      "add_keywords": ["abstract", "as", "declare", "enum", "implements", "interface", "is", "keyof", "namespace", "never", "private", "protected", "public", "readonly", "type", "unknown", "any", "string", "number", "boolean", "object"]
+    },
+    {
+      "id": "qml",
+      "name": "QML",
+      "like": "javascript",
+      "files": ["*.qml"],
+      "add_keywords": ["property", "signal", "readonly", "required", "alias", "pragma", "component"],
+      "rules": [
+        {"match": "\\b[A-Z][A-Za-z0-9]*(?=\\s*\\{)", "colour": "type"},
+        {"match": "^\\s*[a-z][A-Za-z0-9.]*(?=\\s*:)", "colour": "name"}
+      ]
+    },
+    {
+      "id": "c",
+      "name": "C",
+      "files": ["*.c", "*.h"],
+      "keywords": ["auto", "break", "case", "const", "continue", "default", "do", "else", "enum", "extern", "for", "goto", "if", "inline", "register", "return", "sizeof", "static", "struct", "switch", "typedef", "union", "volatile", "while", "true", "false", "NULL"],
+      "types": ["void", "int", "char", "long", "short", "unsigned", "signed", "float", "double", "bool", "size_t", "int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t"],
+      "strings": ["\"", "'"],
+      "comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "rules": [
+        {"match": "^\\s*#\\s*[A-Za-z]+", "colour": "name"}
+      ],
+      "indent": {"size": 4, "more_after": "[\\[{(]\\s*$"}
+    },
+    {
+      "id": "cpp",
+      "name": "C++",
+      "like": "c",
+      "files": ["*.cc", "*.cpp", "*.cxx", "*.hpp", "*.hh", "*.hxx", "*.inl", "*.ino", "*.cu"],
+      "add_keywords": ["alignas", "alignof", "catch", "class", "concept", "consteval", "constexpr", "const_cast", "co_await", "co_return", "co_yield", "decltype", "delete", "dynamic_cast", "explicit", "export", "final", "friend", "mutable", "namespace", "new", "noexcept", "nullptr", "operator", "override", "private", "protected", "public", "reinterpret_cast", "requires", "static_assert", "static_cast", "template", "this", "throw", "try", "typeid", "typename", "using", "virtual"]
+    },
+    {
+      "id": "csharp",
+      "name": "C#",
+      "files": ["*.cs", "*.csx"],
+      "keywords": ["abstract", "as", "async", "await", "base", "break", "case", "catch", "checked", "class", "const", "continue", "default", "delegate", "do", "else", "enum", "event", "explicit", "extern", "false", "finally", "fixed", "for", "foreach", "get", "goto", "if", "implicit", "in", "init", "interface", "internal", "is", "lock", "namespace", "new", "null", "operator", "out", "override", "params", "partial", "private", "protected", "public", "readonly", "record", "ref", "return", "sealed", "set", "sizeof", "stackalloc", "static", "struct", "switch", "this", "throw", "true", "try", "typeof", "unchecked", "unsafe", "using", "var", "virtual", "volatile", "when", "where", "while", "with", "yield"],
+      "types": ["bool", "byte", "char", "decimal", "double", "float", "int", "long", "object", "sbyte", "short", "string", "uint", "ulong", "ushort", "void"],
+      "strings": ["\"", "'"],
+      "comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "rules": [
+        {"match": "^\\s*#\\s*[A-Za-z]+", "colour": "name"}
+      ],
+      "indent": {"size": 4, "more_after": "[\\[{(]\\s*$"}
+    },
+    {
+      "id": "java",
+      "name": "Java",
+      "files": ["*.java", "*.jsp"],
+      "keywords": ["abstract", "assert", "break", "case", "catch", "class", "const", "continue", "default", "do", "else", "enum", "extends", "false", "final", "finally", "for", "if", "implements", "import", "instanceof", "interface", "native", "new", "null", "package", "permits", "private", "protected", "public", "record", "return", "sealed", "static", "strictfp", "super", "switch", "synchronized", "this", "throw", "throws", "transient", "true", "try", "var", "volatile", "while", "yield"],
+      "types": ["boolean", "byte", "char", "double", "float", "int", "long", "short", "void", "String", "Object", "Integer", "List", "Map"],
+      "strings": ["\"", "'"],
+      "long_strings": ["\"\"\""],
+      "comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "rules": [
+        {"match": "@[A-Za-z][A-Za-z0-9.]*", "colour": "name"}
+      ],
+      "indent": {"size": 4, "more_after": "[\\[{(]\\s*$"}
+    },
+    {
+      "id": "kotlin",
+      "name": "Kotlin",
+      "like": "java",
+      "files": ["*.kt", "*.kts"],
+      "keywords": ["abstract", "actual", "annotation", "as", "break", "by", "catch", "class", "companion", "const", "constructor", "continue", "data", "do", "else", "enum", "expect", "external", "false", "final", "finally", "for", "fun", "get", "if", "import", "in", "infix", "init", "inline", "inner", "interface", "internal", "is", "lateinit", "noinline", "null", "object", "open", "operator", "out", "override", "package", "private", "protected", "public", "reified", "return", "sealed", "set", "super", "suspend", "tailrec", "this", "throw", "true", "try", "typealias", "val", "var", "vararg", "when", "where", "while"],
+      "types": ["Any", "Boolean", "Byte", "Char", "Double", "Float", "Int", "List", "Long", "Map", "Set", "Short", "String", "Unit"]
+    },
+    {
+      "id": "groovy",
+      "name": "Groovy and Gradle",
+      "like": "java",
+      "files": ["*.groovy", "*.gradle", "Jenkinsfile"],
+      "add_keywords": ["def", "as", "in", "trait", "it"]
+    },
+    {
+      "id": "scala",
+      "name": "Scala",
+      "like": "java",
+      "files": ["*.scala", "*.sc", "*.sbt"],
+      "keywords": ["abstract", "case", "catch", "class", "def", "do", "else", "enum", "extends", "extension", "false", "final", "finally", "for", "given", "if", "implicit", "import", "lazy", "match", "new", "null", "object", "override", "package", "private", "protected", "return", "sealed", "super", "then", "this", "throw", "trait", "true", "try", "type", "using", "val", "var", "while", "with", "yield"]
+    },
+    {
+      "id": "swift",
+      "name": "Swift",
+      "files": ["*.swift"],
+      "keywords": ["actor", "any", "as", "associatedtype", "async", "await", "break", "case", "catch", "class", "continue", "convenience", "default", "defer", "deinit", "do", "dynamic", "else", "enum", "extension", "fallthrough", "false", "fileprivate", "final", "for", "func", "get", "guard", "if", "import", "in", "indirect", "init", "inout", "internal", "is", "lazy", "let", "mutating", "nil", "nonisolated", "open", "operator", "override", "private", "protocol", "public", "repeat", "required", "return", "self", "Self", "set", "some", "static", "struct", "subscript", "super", "switch", "throw", "throws", "true", "try", "typealias", "unowned", "var", "weak", "where", "while"],
+      "types": ["Any", "Array", "Bool", "Character", "Dictionary", "Double", "Float", "Int", "Optional", "Set", "String", "Void"],
+      "strings": ["\""],
+      "long_strings": ["\"\"\""],
+      "comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "rules": [
+        {"match": "@[A-Za-z]+|#[A-Za-z]+", "colour": "name"}
+      ],
+      "indent": {"size": 4, "more_after": "([\\[{(]|\\bin)\\s*$"}
+    },
+    {
+      "id": "go",
+      "name": "Go",
+      "files": ["*.go", "go.mod", "go.work"],
+      "keywords": ["break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for", "func", "go", "goto", "if", "import", "interface", "map", "package", "range", "return", "select", "struct", "switch", "type", "var", "true", "false", "nil", "iota", "module", "require", "replace"],
+      "types": ["any", "bool", "byte", "complex64", "complex128", "error", "float32", "float64", "int", "int8", "int16", "int32", "int64", "rune", "string", "uint", "uint8", "uint16", "uint32", "uint64", "uintptr"],
+      "names": ["append", "cap", "close", "copy", "delete", "len", "make", "new", "panic", "print", "println", "recover"],
+      "strings": ["\""],
+      "long_strings": ["`"],
+      "comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "rules": [
+        {"match": "'(\\\\.[^']*|[^'\\\\])'", "colour": "string"}
+      ],
+      "indent": {"size": 4, "tabs": true, "more_after": "[\\[{(]\\s*$"}
+    },
+    {
+      "id": "rust",
+      "name": "Rust",
+      "files": ["*.rs"],
+      "keywords": ["as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "Self", "static", "struct", "super", "trait", "true", "type", "union", "unsafe", "use", "where", "while"],
+      "types": ["bool", "char", "f32", "f64", "i8", "i16", "i32", "i64", "i128", "isize", "str", "u8", "u16", "u32", "u64", "u128", "usize", "String", "Vec", "Option", "Result", "Box"],
+      "strings": ["\""],
+      "comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "rules": [
+        {"match": "'(\\\\.[^']*|[^'\\\\])'", "colour": "string"},
+        {"match": "'[a-z_][a-z0-9_]*\\b(?!')", "colour": "type"},
+        {"match": "\\b[a-z_][a-z0-9_]*!(?=\\s*[\\[({])", "colour": "name"},
+        {"match": "^\\s*#!?\\[.*\\]", "colour": "name"}
+      ],
+      "indent": {"size": 4, "more_after": "[\\[{(]\\s*$"}
+    },
+    {
+      "id": "php",
+      "name": "PHP",
+      "files": ["*.php", "*.phtml", "*.php5"],
+      "first_line": "^(<\\?php|#!.*\\bphp\\b)",
+      "ignore_case": true,
+      "keywords": ["abstract", "and", "array", "as", "break", "callable", "case", "catch", "class", "clone", "const", "continue", "declare", "default", "do", "echo", "else", "elseif", "empty", "enum", "extends", "final", "finally", "fn", "for", "foreach", "function", "global", "goto", "if", "implements", "include", "include_once", "instanceof", "interface", "isset", "list", "match", "namespace", "new", "or", "print", "private", "protected", "public", "readonly", "require", "require_once", "return", "static", "switch", "throw", "trait", "try", "unset", "use", "var", "while", "xor", "yield", "true", "false", "null"],
+      "strings": ["\"", "'"],
+      "comments": ["//", "#"],
+      "block_comments": [["/*", "*/"]],
+      "rules": [
+        {"match": "\\$[A-Za-z_][A-Za-z0-9_]*", "colour": "name", "over_strings": true},
+        {"match": "<\\?(php|=)?|\\?>", "colour": "type"}
+      ],
+      "indent": {"size": 4, "more_after": "[\\[{(]\\s*$"}
+    },
+    {
+      "id": "ruby",
+      "name": "Ruby",
+      "files": ["*.rb", "*.rake", "*.gemspec", "Gemfile", "Rakefile", "Vagrantfile", "Podfile"],
+      "first_line": "^#!.*\\bruby\\b",
+      "keywords": ["alias", "and", "begin", "break", "case", "class", "def", "defined?", "do", "else", "elsif", "end", "ensure", "false", "for", "if", "in", "module", "next", "nil", "not", "or", "redo", "rescue", "retry", "return", "self", "super", "then", "true", "undef", "unless", "until", "when", "while", "yield", "require", "require_relative", "include", "extend", "attr_accessor", "attr_reader", "attr_writer", "puts", "raise"],
+      "strings": ["\"", "'"],
+      "comments": ["#"],
+      "comment_after_space": true,
+      "block_comments": [["=begin", "=end"]],
+      "rules": [
+        {"match": "[@$]{1,2}[A-Za-z_][A-Za-z0-9_]*", "colour": "name"},
+        {"match": "(?<![:\\w]):[A-Za-z_][A-Za-z0-9_]*", "colour": "type"}
+      ],
+      "indent": {"size": 2, "more_after": "(^\\s*(def|class|module|if|unless|while|until|for|case|begin|else|elsif|when|rescue|ensure)\\b.*|\\bdo(\\s*\\|[^|]*\\|)?|[\\[{(])\\s*$"}
+    },
+    {
+      "id": "perl",
+      "name": "Perl",
+      "files": ["*.pl", "*.pm", "*.t"],
+      "first_line": "^#!.*\\bperl\\b",
+      "keywords": ["my", "our", "local", "use", "no", "package", "sub", "return", "if", "elsif", "else", "unless", "while", "until", "for", "foreach", "last", "next", "redo", "do", "eval", "require", "and", "or", "not", "eq", "ne", "lt", "gt", "le", "ge", "cmp", "print", "printf", "die", "warn", "defined", "undef", "shift", "push", "pop"],
+      "strings": ["\"", "'"],
+      "comments": ["#"],
+      "comment_after_space": true,
+      "rules": [
+        {"match": "[$@%][A-Za-z_][A-Za-z0-9_:]*|\\$[0-9_&!@/\\\\]", "colour": "name", "over_strings": true}
+      ],
+      "indent": {"size": 4, "more_after": "[\\[{(]\\s*$"}
+    },
+    {
+      "id": "lua",
+      "name": "Lua",
+      "files": ["*.lua"],
+      "first_line": "^#!.*\\blua",
+      "keywords": ["and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while"],
+      "strings": ["\"", "'"],
+      "comments": ["--"],
+      "block_comments": [["--[[", "]]"]],
+      "indent": {"size": 2, "more_after": "(\\b(then|do|else|repeat)|\\bfunction\\b.*\\)|[\\[{(])\\s*$"}
+    },
+    {
+      "id": "sql",
+      "name": "SQL",
+      "files": ["*.sql", "*.ddl", "*.dml", "*.pls", "*.pks", "*.pkb"],
+      "ignore_case": true,
+      "keywords": ["add", "all", "alter", "and", "any", "as", "asc", "begin", "between", "by", "cascade", "case", "check", "column", "commit", "constraint", "create", "cross", "database", "declare", "default", "delete", "desc", "distinct", "drop", "else", "end", "exec", "execute", "exists", "explain", "foreign", "from", "full", "function", "go", "grant", "group", "having", "if", "in", "index", "inner", "insert", "intersect", "into", "is", "join", "key", "left", "like", "limit", "merge", "not", "null", "offset", "on", "or", "order", "outer", "over", "partition", "primary", "procedure", "references", "replace", "return", "returning", "revoke", "right", "rollback", "select", "set", "table", "then", "top", "transaction", "trigger", "truncate", "union", "unique", "update", "use", "using", "values", "view", "when", "where", "while", "with"],
+      "types": ["bigint", "binary", "bit", "blob", "boolean", "char", "clob", "date", "datetime", "datetime2", "decimal", "double", "float", "int", "integer", "json", "jsonb", "money", "nchar", "number", "numeric", "nvarchar", "real", "serial", "smallint", "text", "time", "timestamp", "tinyint", "uuid", "varbinary", "varchar", "varchar2", "xml"],
+      "strings": ["'"],
+      "escape": "",
+      "comments": ["--"],
+      "block_comments": [["/*", "*/"]],
+      "rules": [
+        {"match": "\"[^\"]*\"|`[^`]*`|\\[[^\\]]*\\]|@[A-Za-z_][A-Za-z0-9_]*", "colour": "name"}
+      ],
+      "indent": {"size": 4, "more_after": "(\\bbegin|\\()\\s*$"}
+    },
+    {
+      "id": "r",
+      "name": "R",
+      "files": ["*.r", "*.rmd", ".Rprofile"],
+      "keywords": ["break", "else", "for", "function", "if", "in", "next", "repeat", "return", "while", "TRUE", "FALSE", "NULL", "NA", "NaN", "Inf", "library", "require"],
+      "strings": ["\"", "'"],
+      "comments": ["#"],
+      "indent": {"size": 2, "more_after": "[\\[{(]\\s*$"}
+    },
+    {
+      "id": "dart",
+      "name": "Dart",
+      "like": "java",
+      "files": ["*.dart"],
+      "keywords": ["abstract", "as", "assert", "async", "await", "break", "case", "catch", "class", "const", "continue", "covariant", "default", "deferred", "do", "dynamic", "else", "enum", "export", "extends", "extension", "external", "factory", "false", "final", "finally", "for", "get", "if", "implements", "import", "in", "interface", "is", "late", "library", "mixin", "new", "null", "on", "operator", "part", "required", "rethrow", "return", "set", "show", "static", "super", "switch", "sync", "this", "throw", "true", "try", "typedef", "var", "void", "while", "with", "yield"],
+      "types": ["bool", "double", "int", "num", "String", "List", "Map", "Set", "Future", "Stream", "Object"],
+      "long_strings": ["\"\"\"", "'''"]
+    },
+    {
+      "id": "makefile",
+      "name": "Makefile",
+      "files": ["Makefile", "makefile", "GNUmakefile", "*.mk", "*.mak"],
+      "keywords": ["ifeq", "ifneq", "ifdef", "ifndef", "else", "endif", "include", "define", "endef", "export", "unexport", "override", "vpath"],
+      "strings": [],
+      "comments": ["#"],
+      "rules": [
+        {"match": "\\$[({][^)}]*[)}]|\\$[@<^?*$]", "colour": "name"},
+        {"match": "^[^\\s:=#][^:=#]*(?=:(?!=))", "colour": "type"},
+        {"match": "^\\s*[A-Za-z0-9_.-]+(?=\\s*[:?+]?=)", "colour": "name"}
+      ],
+      "indent": {"size": 8, "tabs": true, "more_after": "^[^\\s:=#][^:=#]*:(?!=)[^=]*$"}
+    },
+    {
+      "id": "dockerfile",
+      "name": "Dockerfile",
+      "files": ["Dockerfile", "*.dockerfile", "Containerfile", "Dockerfile.*"],
+      "ignore_case": true,
+      "strings": ["\"", "'"],
+      "comments": ["#"],
+      "comment_after_space": true,
+      "rules": [
+        {"match": "^\\s*(FROM|RUN|CMD|LABEL|MAINTAINER|EXPOSE|ENV|ADD|COPY|ENTRYPOINT|VOLUME|USER|WORKDIR|ARG|ONBUILD|STOPSIGNAL|HEALTHCHECK|SHELL)\\b", "colour": "keyword"},
+        {"match": "\\$\\{[^}]*\\}|\\$[A-Za-z_][A-Za-z0-9_]*", "colour": "name", "over_strings": true}
+      ],
+      "indent": {"size": 4, "more_after": "\\\\\\s*$"}
+    },
+    {
+      "id": "cmake",
+      "name": "CMake",
+      "files": ["CMakeLists.txt", "*.cmake"],
+      "ignore_case": true,
+      "keywords": ["if", "elseif", "else", "endif", "foreach", "endforeach", "while", "endwhile", "function", "endfunction", "macro", "endmacro", "return", "include", "project", "set", "unset", "option", "message"],
+      "strings": ["\""],
+      "comments": ["#"],
+      "block_comments": [["#[[", "]]"]],
+      "rules": [
+        {"match": "\\$(ENV)?\\{[^}]*\\}", "colour": "name", "over_strings": true},
+        {"match": "^\\s*[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()", "colour": "type"}
+      ],
+      "indent": {"size": 2, "more_after": "(\\(|^\\s*(if|elseif|else|foreach|while|function|macro)\\s*\\(.*\\))\\s*$"}
+    },
+    {
+      "id": "terraform",
+      "name": "Terraform and HCL",
+      "files": ["*.tf", "*.tfvars", "*.hcl"],
+      "keywords": ["resource", "data", "variable", "output", "module", "provider", "terraform", "locals", "moved", "import", "true", "false", "null", "for", "in", "if"],
+      "strings": ["\""],
+      "comments": ["#", "//"],
+      "block_comments": [["/*", "*/"]],
+      "rules": [
+        {"match": "^\\s*[A-Za-z0-9_-]+(?=\\s*=[^=])", "colour": "name"},
+        {"match": "\\$\\{[^}]*\\}", "colour": "name", "over_strings": true}
+      ],
+      "indent": {"size": 2, "more_after": "[\\[{(]\\s*$"}
+    },
+    {
+      "id": "markdown",
+      "name": "Markdown",
+      "files": ["*.md", "*.markdown", "*.mdx"],
+      "numbers": false,
+      "long_strings": ["```"],
+      "block_comments": [["<!--", "-->"]],
+      "rules": [
+        {"match": "`[^`]+`", "colour": "string"},
+        {"match": "^\\s{0,3}#{1,6}\\s.*$", "colour": "keyword"},
+        {"match": "^\\s*([-*+]|[0-9]+\\.)\\s", "colour": "number"},
+        {"match": "^\\s*>.*$", "colour": "comment"},
+        {"match": "\\*\\*[^*]+\\*\\*|__[^_]+__", "colour": "type"},
+        {"match": "!?\\[[^\\]]*\\]\\([^)]*\\)", "colour": "name"}
+      ],
+      "indent": {"size": 2}
+    },
+    {
+      "id": "diff",
+      "name": "Changes (diff)",
+      "files": ["*.diff", "*.patch"],
+      "first_line": "^(diff --git |--- |Index: )",
+      "numbers": false,
+      "rules": [
+        {"match": "^\\+.*$", "colour": "added"},
+        {"match": "^-.*$", "colour": "removed"},
+        {"match": "^@@.*$", "colour": "type"},
+        {"match": "^(diff|index|\\+\\+\\+|---) .*$", "colour": "keyword"}
+      ],
+      "indent": {"size": 4}
+    },
+    {
+      "id": "log",
+      "name": "Log file",
+      "files": ["*.log"],
+      "ignore_case": true,
+      "strings": ["\""],
+      "rules": [
+        {"match": "\\b[0-9]{4}-[0-9]{2}-[0-9]{2}([T ][0-9:.,]+(Z|[+-][0-9:]+)?)?", "colour": "comment"},
+        {"match": "\\b(error|fatal|critical|failed|failure|exception)\\b", "colour": "removed"},
+        {"match": "\\b(warn|warning)\\b", "colour": "string"},
+        {"match": "\\b(info|notice|ok|success)\\b", "colour": "added"}
+      ],
+      "indent": {"size": 4}
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+[package]
+name = "linxterm-core"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+portable-pty = "0.9"
+vt100 = "0.18.1"
+unicode-width = "0.2"
+regex = "1"
+
+russh = { version = "0.67.1", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem", "kex-mlkem-nistp", "key-ecdsa", "key-mldsa", "key-rsa", "key-encryption"] }
+russh-sftp = "4"
+linxterm-files.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "io-util", "time", "macros", "process"] }
+zeroize = "1"
+getrandom = "0.4"
+socket2 = "0.6"
+serialport = { version = "4", default-features = false }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+rustls-native-certs = "0.8"
+# Reading certificates for the Tools panel's certificate check; already in the build.
+x509-parser = "0.18"
+sha2 = "0.11"
+# Checking the signatures of Chrome extension files; already in the build through rustls.
+ring = "0.17"
+hmac = "0.13"
+# The QR code an authenticator app scans when signing in to LinXTerm is set up.
+qrcode = { version = "0.15", default-features = false }
+# Reading a copy of Chrome's history, which is a SQLite file.
+rusqlite = { version = "0.44", features = ["bundled", "column_decltype"] }
+# For the master password and encrypted credential files; both are already in the build through russh.
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
+# Legacy text encodings for the remote editor (Shift JIS, GB18030, KOI8-R and others).
+encoding_rs = "0.8"
+des = "0.9"
+flate2 = "1"
+crc32fast = "1"
+keyring = { version = "=3.6.3", features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust"] }
+# Database sessions: PostgreSQL, and MariaDB or MySQL, over rustls with ring as everywhere else.
+tokio-postgres = { version = "0.7", default-features = false, features = ["runtime"] }
+tokio-postgres-rustls = { version = "0.14", default-features = false, features = ["ring"] }
+mysql_async = { version = "0.37", default-features = false, features = ["default-rustls-ring"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+# SQL Server, over rustls; dates read through chrono.
+tiberius = { version = "0.13", default-features = false, features = ["tds80", "rustls", "chrono"] }
+tokio-util = { version = "0.7", features = ["compat"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+oracle = "0.6.3"
+# VPN connections: a user-space TCP/IP stack, so only the sessions chosen go through a VPN, without
+# changing this computer's own routes or needing an administrator.
+smoltcp = { version = "0.14", default-features = false, features = ["std", "medium-ip", "proto-ipv4", "socket-tcp", "socket-udp", "socket-dns", "dns-max-server-count-4", "dns-max-name-size-255"] }
+# The certificate made for each shared tab.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+boringtun = { version = "0.7.1", default-features = false }
+
+[features]
+# The full port scan (ranges of up to 4096 ports) for an unsigned build; normal builds verify named ports only.
+port-scan = []
+
+[target.'cfg(windows)'.dependencies]
+# SQL Server sign-in as this computer's user, or a Windows account, through SSPI.
+tiberius = { version = "0.13", default-features = false, features = ["winauth"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_System_RemoteDesktop", "Win32_System_Registry", "Win32_System_Console", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Media_Audio", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# SQL Server sign-in with this computer's Kerberos ticket (kinit), through the system's GSSAPI.
+tiberius = { version = "0.13", default-features = false, features = ["integrated-auth-gssapi"] }
+# Desktop notifications over D-Bus; already in the build through the secret service.
+dbus = "0.9"
+
+[target.'cfg(unix)'.dependencies]
+# What a crash in native code leaves in a trace (Linux), and a browser's line and end; already in the build.
+libc = "0.2"

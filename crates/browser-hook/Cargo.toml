@@ -1,0 +1,20 @@
+[package]
+name = "linxterm-browser-hook"
+version = "0.9.0"
+authors = ["Xantor Amnobius"]
+license = "MIT"
+edition = "2021"
+publish = false
+description = "LinXTerm's hook into the browser component: hands each request the browser makes to LinXTerm, which applies extensions' blocking rules."
+
+# Its own workspace: it is built against the Qt WebEngine of the browser component, which the
+# main programs do not link.
+[workspace]
+
+[lib]
+name = "linxterm_browser_hook"
+path = "src/lib.rs"
+crate-type = ["cdylib"]
+
+[build-dependencies]
+cc = "1"

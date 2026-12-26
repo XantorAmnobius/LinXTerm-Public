@@ -1,0 +1,19 @@
+[workspace]
+members = ["crates/core", "crates/cli", "crates/desktop", "crates/files"]
+default-members = ["crates/core", "crates/cli", "crates/files"]
+# Built on its own, with its own lock: its SMB sign-in libraries cannot share versions with russh.
+exclude = ["crates/smb-bridge", "crates/browser-hook"]
+resolver = "2"
+
+[workspace.package]
+version = "0.9.0"
+authors = ["Xantor Amnobius"]
+license = "MIT"
+edition = "2021"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+linxterm-core = { path = "crates/core" }
+linxterm-files = { path = "crates/files" }

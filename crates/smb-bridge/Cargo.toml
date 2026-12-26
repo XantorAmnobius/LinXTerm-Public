@@ -1,0 +1,29 @@
+[package]
+name = "linxterm-smb"
+version = "0.9.0"
+authors = ["Xantor Amnobius"]
+license = "MIT"
+edition = "2021"
+publish = false
+description = "LinXTerm's file share bridge: a Windows computer's SMB shares, served as SFTP on standard input and output."
+
+# Its own workspace and lock: sspi, which SMB sign-in needs, pins crypto versions that russh,
+# in the main workspace, cannot use.
+[workspace]
+
+[[bin]]
+name = "linxterm-smb"
+path = "src/main.rs"
+
+[dependencies]
+smb = { version = "0.13", default-features = false, features = ["async", "sign", "encrypt"] }
+smb-rpc = "0.13"
+russh-sftp = "4"
+futures-util = { version = "0.3", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "io-std", "io-util", "macros", "net"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+
+[profile.release]
+strip = true

@@ -1,0 +1,94 @@
+# LinXTerm for Windows, built and packaged from nothing on GitHub's own runner: the program, the browser
+# component, the notices and the setup program, all unsigned. Signing through SignPath accepts only programs
+# built this way. Only by hand: Actions, Windows package, Run workflow. It publishes nothing; the files are kept
+# with the run for a week.
+name: Windows package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-package-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # The Qt release LinXTerm is built with, and its browser engine's.
+  QT_VERSION: "6.12.1"
+  QT_ENGINE: "6.140.1"
+
+jobs:
+  package:
+    name: Build and package (x64)
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version rust-toolchain.toml names, as in every build of LinXTerm.
+      - name: Rust
+        run: rustup toolchain install; rustc --version
+      # All of them, for their notices: a build fetches only what Windows needs.
+      - name: Libraries
+        run: |
+          cargo fetch --locked
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cargo fetch --locked --manifest-path crates/smb-bridge/Cargo.toml
+      # Each archive is checked against the hash Qt publishes for it.
+      - name: Qt
+        run: |
+          python -m pip install --disable-pip-version-check py7zr==1.1.4
+          python scripts/fetch-qt.py --platform windows --qt $env:QT_VERSION --webengine $env:QT_ENGINE --to "$env:RUNNER_TEMP/Qt"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "LINXTERM_QT=$env:RUNNER_TEMP/Qt/$env:QT_VERSION/msvc2022_64" >> $env:GITHUB_ENV
+          "PACKAGE=LinXTerm-$((Get-Content scripts/version.txt -Raw).Trim())" >> $env:GITHUB_ENV
+      - name: Build
+        run: ./scripts/build-windows.ps1
+      - name: Package
+        run: |
+          $staged = "$env:RUNNER_TEMP/staged"
+          ./scripts/package-windows.ps1 -Destination "$staged/$env:PACKAGE-Windows-x64"
+          python scripts/collect-notices.py "$staged/$env:PACKAGE-Windows-x64" --qt $env:LINXTERM_QT --name $env:PACKAGE
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python scripts/add-notices.py "$staged/$env:PACKAGE-Windows-x64" "$env:USERPROFILE/.cargo/registry/src" .
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          ./scripts/package-browser-windows.ps1 -Base "$staged/$env:PACKAGE-Windows-x64" -Destination "$staged/$env:PACKAGE-Browser-Windows-x64"
+      # The packaged programs themselves, with the runner's Qt out of reach and a data folder of their own.
+      - name: The packaged programs start
+        run: |
+          $env:LINXTERM_DATA_DIR = (New-Item -ItemType Directory "$env:RUNNER_TEMP/data").FullName
+          $env:PATH = "$env:SystemRoot/System32;$env:SystemRoot"
+          $package = "$env:RUNNER_TEMP/staged/$env:PACKAGE-Windows-x64"
+          & "$package/LinXTerm-MCP.exe" validate examples/sessions.json
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $window = Start-Process "$package/LinXTerm.exe" -ArgumentList '-platform', 'offscreen' -PassThru
+          Start-Sleep 20
+          if ($window.HasExited) { Write-Error "LinXTerm ended with $($window.ExitCode)"; exit 1 }
+          Stop-Process -Id $window.Id
+      - name: Setup program and archives
+        run: |
+          $staged = "$env:RUNNER_TEMP/staged"; $files = "$env:RUNNER_TEMP/files"
+          New-Item -ItemType Directory $files | Out-Null
+          $main = "$staged/$env:PACKAGE-Windows-x64"
+          & "$main/LinXTerm-MCP.exe" make-setup --package $main --program "$main/Uninstall-LinXTerm.exe" --output "$files/$env:PACKAGE-Windows-x64-Setup.exe"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Not Compress-Archive: it stops at a file dated before 1980, which some libraries' licence files are.
+          foreach ($name in 'Windows-x64', 'Browser-Windows-x64') {
+            & "$env:SystemRoot/System32/tar.exe" -a -c -f "$files/$env:PACKAGE-$name.zip" -C $staged "$env:PACKAGE-$name"
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          (Get-ChildItem $files -File) | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Tee-Object "$files/SHA256SUMS"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-package
+          path: ${{ runner.temp }}/files/*
+          if-no-files-found: error
+          retention-days: 7
