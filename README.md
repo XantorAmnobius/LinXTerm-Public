@@ -30,7 +30,7 @@ notes](CHANGELOG.md) list what it can do and its known issues.
 
 ## Installing
 
-Download from this repository's **Releases** page:
+Download from the [Releases page](https://github.com/XantorAmnobius/LinXTerm-Public/releases):
 
 - **Windows 11 (x64):** the setup program, for you alone or for everyone on the computer, or a zip. The built-in
   browser is a separate download because of its size: the zip with **Browser** in its name.
