@@ -231,13 +231,14 @@ UiDialog {
             report(false,r.error);refresh();return false
         }
         backgroundPending=false;refresh()
+        if(on && r.value.refused){report(false,"LinXTerm now polls scheduled reports while it is closed, until you sign out. "+r.value.refused);return true}
         report(true,on?"LinXTerm now polls scheduled reports while it is closed, in a background program started now and at each sign-in.":"The background program stops, and no longer starts at sign-in.")
         return true
     }
     function serviceText(){
         const s=data.service
         if(!data.background)return s?"The background program is stopping.":""
-        if(!s)return "The background program is not running: it starts at the next sign-in."
+        if(!s)return data.autostart?"The background program is not running: it starts at the next sign-in.":"The background program is not running, and does not start at sign-in: switch this off and on again."
         if(s.state==="window")return "Background program running: it waits while this window is open."
         if(s.state==="master")return "Background program running: it waits for the master password to be remembered."
         return "Background program running: polling."

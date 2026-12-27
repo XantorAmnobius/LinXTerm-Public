@@ -62,6 +62,7 @@ pub mod qobject {
         #[qproperty(QString, sessions_json)]
         #[qproperty(QString, features_json)]
         #[qproperty(QString, app_version)]
+        #[qproperty(bool, from_store)]
         #[qproperty(QString, notice)]
         #[qproperty(QString, terminals_json)]
         #[qproperty(QString, terminal_json)]
@@ -421,6 +422,8 @@ pub struct SessionManagerRust {
     sessions_json: QString,
     features_json: QString,
     app_version: QString,
+    /// Installed from the Microsoft Store, which updates and removes LinXTerm itself.
+    from_store: bool,
     notice: QString,
     store: SessionStore,
     path: Option<PathBuf>,
@@ -502,6 +505,7 @@ impl Default for SessionManagerRust {
             sessions_json: QString::from("[]"),
             features_json: QString::from(&serde_json::to_string(&features()).unwrap()),
             app_version: QString::from(&package_version()),
+            from_store: linxterm_core::store_app::package().is_some(),
             notice: QString::from("Save your first session to get started."),
             store: SessionStore::default(),
             path: None,
@@ -1018,6 +1022,16 @@ impl qobject::SessionManager {
             }
             other => other,
         };
+        let origin = origin.map(|mut session| {
+            if linxterm_core::store_app::package().is_some() {
+                use linxterm_core::outside_browser::{find, open_in_installed, Here, Kind};
+                open_in_installed(&mut session.settings, |kind| match kind {
+                    Kind::Edge => find(kind, &Here::this_computer()).is_some(),
+                    in_tab => chrome_bridge::installed(in_tab).is_ok(),
+                });
+            }
+            session
+        });
         let local_shell = origin.is_none();
         let (name, protocol, terminal) = if let Some(session) = origin.clone() {
             if matches!(
@@ -1062,15 +1076,28 @@ impl qobject::SessionManager {
             } else if matches!(session.settings, Settings::Browser { .. }) {
                 // A session's proxy goes through the router, which starts with LinXTerm: without it
                 // the page would go straight, past the proxy chosen for it.
-                if matches!(
-                    session.settings,
+                // An installed browser is told its proxy by itself; the router has no way for a
+                // session whose Chrome is missing.
+                use linxterm_core::outside_browser::Kind;
+                let (chrome, elsewhere) = match &session.settings {
                     Settings::Browser {
+                        url,
                         proxy: Some(_),
-                        chrome: false,
+                        chrome,
+                        firefox,
                         ..
-                    }
-                ) && linxterm_core::browser_router::running().is_none()
-                {
+                    } => (
+                        *chrome,
+                        (*chrome && chrome_bridge::installed(Kind::Chrome).is_ok())
+                            || (*firefox && chrome_bridge::installed(Kind::Firefox).is_ok())
+                            || (!*chrome && linxterm_core::browser_router::on_this_computer(url)),
+                    ),
+                    _ => (false, true),
+                };
+                if chrome && !elsewhere {
+                    return Err("Google Chrome was not found on this computer, and LinXTerm's own browser would not use this session's proxy or VPN. Install Chrome, or choose another browser for this session in its settings.".into());
+                }
+                if !elsewhere && linxterm_core::browser_router::running().is_none() {
                     return Err("Restart LinXTerm to open this session: its proxy is used once LinXTerm's browser router has started, which it does when LinXTerm starts.".into());
                 }
                 let terminal = Terminal::activity_log(30, 100).map(|(terminal, log)| {

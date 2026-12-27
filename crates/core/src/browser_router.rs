@@ -40,6 +40,11 @@ fn local(host: &str) -> bool {
             .is_ok_and(|ip| ip.is_loopback())
 }
 
+/// Whether a page is on this computer, and so goes straight whatever proxy its session has.
+pub fn on_this_computer(url: &str) -> bool {
+    crate::browser::parse_address(url).is_ok_and(|address| local(&plain(&address.host)))
+}
+
 fn plain(host: &str) -> String {
     host.trim()
         .trim_matches(['[', ']'])

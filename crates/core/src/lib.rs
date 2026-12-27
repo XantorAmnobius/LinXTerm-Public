@@ -48,6 +48,7 @@ pub mod risk;
 pub mod session_words;
 pub mod sftp;
 pub mod shared_sessions;
+pub mod store_app;
 pub mod tab_sharing;
 pub mod theme;
 pub mod trace;
@@ -1594,7 +1595,8 @@ pub fn default_store_path() -> Result<PathBuf, String> {
         return Ok(path.join("sessions.json"));
     }
     #[cfg(windows)]
-    let root = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    let root =
+        store_app::data_root().or_else(|| std::env::var_os("LOCALAPPDATA").map(PathBuf::from));
     #[cfg(target_os = "macos")]
     let root =
         std::env::var_os("HOME").map(|p| PathBuf::from(p).join("Library/Application Support"));

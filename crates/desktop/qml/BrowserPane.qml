@@ -576,9 +576,9 @@ Item {
                     }
                     ColumnLayout {
                         objectName:"BrowserMissing";visible:tab.engineProblem.length>0;anchors.centerIn:parent;width:Math.min(parent.width-48,620);spacing:AppStyle.Density.gap
-                        IconLabel {symbol:"globe";text:"The browser component is not installed";font.bold:true}
-                        UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;textFormat:Text.PlainText;color:AppStyle.Theme.color("#cccccc");text:Qt.platform.os==="windows"?"It is a separate download because of its size. Run Install-LinXTerm-Browser.ps1 from the LinXTerm Browser package, then open this tab again.":"Install it from your system's packages, then open this tab again:\n\nsudo apt install qml6-module-qtwebengine qml6-module-qtwebchannel qml6-module-qtpositioning"}
-                        UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;textFormat:Text.PlainText;color:AppStyle.Theme.color("#888888");font.pixelSize:AppStyle.Typography.px(10);text:tab.engineProblem}
+                        IconLabel {symbol:"globe";text:pane.manager.from_store?"No browser to show this page in":"The browser component is not installed";font.bold:true}
+                        UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;textFormat:Text.PlainText;color:AppStyle.Theme.color("#cccccc");text:pane.manager.from_store?"LinXTerm from the Microsoft Store shows web pages in a browser installed on this computer. Install Google Chrome or Firefox and open this tab again, or edit the session and choose another browser under Open in.":Qt.platform.os==="windows"?"It is a separate download because of its size. Run Install-LinXTerm-Browser.ps1 from the LinXTerm Browser package, then open this tab again.":"Install it from your system's packages, then open this tab again:\n\nsudo apt install qml6-module-qtwebengine qml6-module-qtwebchannel qml6-module-qtpositioning"}
+                        UiLabel {Layout.fillWidth:true;wrapMode:Text.WordWrap;textFormat:Text.PlainText;color:AppStyle.Theme.color("#888888");font.pixelSize:AppStyle.Typography.px(10);visible:!pane.manager.from_store;text:tab.engineProblem}
                     }
                 }
             }

@@ -1027,7 +1027,7 @@ ApplicationWindow {
             FTP:"Files appear in the file panel, and the tab shows the conversation with the server. Leave the username off to sign in anonymously. An encrypted session never falls back to an unencrypted one, and a certificate this computer cannot verify is shown for you to check first.",
             SFTP:"Files over SSH, with no terminal. They appear in the file panel, where the host key and any sign-in questions are shown. It signs in with the same settings as an SSH session.",
             VNC:"VNC is encrypted only when the server offers it with a certificate. Otherwise what is on the desktop and what you type can be read on the network, and the password check is weak: use it on a trusted network, or through an SSH tunnel. A password is asked for when one is needed, and never saved.",
-            Browser:"The page opens in a tab, in LinXTerm's own browser or in a browser installed on this computer, as chosen above.",
+            Browser:manager.from_store?"The page opens in a browser installed on this computer, in a tab or in a window of its own, as chosen above.":"The page opens in a tab, in LinXTerm's own browser or in a browser installed on this computer, as chosen above.",
             File:"This computer's own files in two panes in the tab, starting in the folder above, or your home folder when it is blank. Either pane can show another open tab's files instead, to copy and move between them. Nothing connects over the network.",
             Database:"Queries run in the tab, with their results below them; the databases, tables and columns appear in the side panel. Choose the engine above. The password is asked for when you connect, and is kept only if you choose the system vault. Read-only sessions are kept from changing anything by the server itself; SQL Server has no such mode, so LinXTerm refuses its changes and rolls back the rest. Oracle needs Oracle's own client library: the tab asks before downloading it from Oracle the first time.",
             "Aws S3":"Buckets and objects appear in the file panel. Enter the access key ID as the username. The secret key is asked for when you connect, and is saved only if you choose the system vault above."
@@ -1216,8 +1216,10 @@ ApplicationWindow {
         const keys=[],labels=[],found=root.action("outside_browsers").value || []
         if(inTab){keys.push(chromeTabKey);labels.push("Chrome, in this tab")}
         if(fox.ok || current===firefoxTabKey){keys.push(firefoxTabKey);labels.push("Firefox, in this tab")}
-        keys.push("");labels.push(ownBrowserLabel)
+        // From the Microsoft Store LinXTerm has no browser of its own; a session that asks for it gets the first of these.
+        if(!manager.from_store){keys.push("");labels.push(ownBrowserLabel)}
         for(const b of found)if(b.installed || b.key===current){keys.push(b.key);labels.push(b.name+(b.installed?"":" (not found on this computer)"))}
+        if(!keys.length){keys.push("");labels.push("No browser was found on this computer")}
         browserChoiceKeys=keys;browserChoiceLabels=labels
         // Nothing chosen yet is a new session: Chrome, or LinXTerm's own where Chrome cannot be used.
         browserOpenIn.currentIndex=Math.max(0,keys.indexOf(current===undefined?(inTab?chromeTabKey:""):current || ""))
@@ -2753,11 +2755,11 @@ ApplicationWindow {
                                 text:"Sites are told this session is that browser, for ones that refuse a browser built into another app, such as Google's sign-in. It keeps its sign-ins apart from other sessions, and extensions do not run in it. A site may still refuse it." }
                             UiCheckBox { id:browserUsual; objectName:"browserUsual"; visible:protocol.currentText === "Browser" && root.browserOutside; text:"Use the browser's usual profile, with its own sign-ins and extensions" }
                             PlainLabel { objectName:"chromeTabNote"; visible:protocol.currentText === "Browser" && root.browserChoice===root.chromeTabKey; Layout.fillWidth:true; wrapMode:Text.WordWrap; font.pixelSize:AppStyle.Typography.px(11)
-                                text:root.chromeMissing.length?root.chromeMissing+" LinXTerm's own browser shows the page here.":"Your installed Chrome, with its own tabs, address bar and extensions, in a profile LinXTerm keeps apart from your usual one. Sessions that keep sign-ins share that profile." }
+                                text:root.chromeMissing.length?root.chromeMissing+(manager.from_store?"":" LinXTerm's own browser shows the page here."):"Your installed Chrome, with its own tabs, address bar and extensions, in a profile LinXTerm keeps apart from your usual one. Sessions that keep sign-ins share that profile." }
                             PlainLabel { objectName:"firefoxTabNote"; visible:protocol.currentText === "Browser" && root.browserChoice===root.firefoxTabKey; Layout.fillWidth:true; wrapMode:Text.WordWrap; font.pixelSize:AppStyle.Typography.px(11)
-                                text:root.firefoxMissing.length?root.firefoxMissing+" LinXTerm's own browser shows the page here.":"Your installed Firefox, with its own tabs, address bar and extensions, in a profile LinXTerm keeps apart from your usual one. Sessions that keep sign-ins share that profile. AI agents cannot use it: choose Chrome or LinXTerm's own browser for that." }
+                                text:root.firefoxMissing.length?root.firefoxMissing+(manager.from_store?"":" LinXTerm's own browser shows the page here."):"Your installed Firefox, with its own tabs, address bar and extensions, in a profile LinXTerm keeps apart from your usual one. Sessions that keep sign-ins share that profile. AI agents cannot use it: choose Chrome"+(manager.from_store?"":" or LinXTerm's own browser")+" for that." }
                             PlainLabel { visible:protocol.currentText === "Browser" && root.browserOutside; Layout.fillWidth:true; wrapMode:Text.WordWrap; font.pixelSize:AppStyle.Typography.px(11)
-                                text:"For sites that refuse a browser built into another app, such as Google's sign-in, and for extensions. Downloads to a connected system, the page list and agent control work only in LinXTerm's own browser." }
+                                text:manager.from_store?"The page opens in a window of its own. Downloads to a connected system, the page list and agent control do not work there.":"For sites that refuse a browser built into another app, such as Google's sign-in, and for extensions. Downloads to a connected system, the page list and agent control work only in LinXTerm's own browser." }
                             UiCheckBox { id:vncClipboard; objectName:"vncClipboard"; visible:protocol.currentText === "VNC"; text:"Share clipboard text with this desktop" }
                             RowLayout { visible:protocol.currentText === "VNC"; Layout.fillWidth:true
                                 PlainLabel { text:"Your pointer over the desktop" }
@@ -2919,7 +2921,7 @@ ApplicationWindow {
                             }
                             // LinXTerm's own browser reaches a session's proxy through its router.
                             PlainLabel { objectName:"browserProxyNote"; visible:protocol.currentText === "Browser" && root.browserOwn && proxyKind.currentIndex>0; Layout.fillWidth:true; wrapMode:Text.WordWrap; font.pixelSize:AppStyle.Typography.px(11)
-                                text:"In LinXTerm's own browser the proxy carries this session's site and the names below it; other sites follow Settings › Misc › Built-in browser. Without a user name: pages have no one to ask for a password. The first proxy takes effect once LinXTerm starts again." }
+                                text:manager.from_store?"The browser is told to use this proxy. Without a user name: pages have no one to ask for a password.":"In LinXTerm's own browser the proxy carries this session's site and the names below it; other sites follow Settings › Misc › Built-in browser. Without a user name: pages have no one to ask for a password. The first proxy takes effect once LinXTerm starts again." }
                             // A saved VPN the session goes through, started from the VPN window when the session opens.
                             RowLayout { visible:root.networkForm; Layout.fillWidth:true
                                 IconLabel { symbol:"vpn"; text:"Through VPN"; font.pixelSize:AppStyle.Typography.px(11) }

@@ -68,7 +68,9 @@ port-scan = []
 [target.'cfg(windows)'.dependencies]
 # SQL Server sign-in as this computer's user, or a Windows account, through SSPI.
 tiberius = { version = "0.13", default-features = false, features = ["winauth"] }
-windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_System_RemoteDesktop", "Win32_System_Registry", "Win32_System_Console", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Media_Audio", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_Storage_Packaging", "Win32_Storage_Packaging_Appx", "Win32_System_Diagnostics_ToolHelp", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_JobObjects", "Win32_System_Com", "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_System_RemoteDesktop", "Win32_System_Registry", "Win32_System_Console", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Media_Audio", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel"] }
+# Windows' startup entry for LinXTerm from the Microsoft Store; already in the build through linxterm-files.
+windows = { version = "0.101", features = ["ApplicationModel", "Foundation"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # SQL Server sign-in with this computer's Kerberos ticket (kinit), through the system's GSSAPI.

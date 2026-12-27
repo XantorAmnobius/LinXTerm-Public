@@ -43,6 +43,9 @@ UiDialog {
     readonly property var proxyKinds:["","socks5","socks4","http"]
     // Whether this LinXTerm knows where its updates are published; without that both fields are needed.
     property bool updatesBuiltIn:false
+    // From the Microsoft Store: it updates LinXTerm, and Windows deletes the app's data folder with it.
+    property bool fromStore:false
+    property bool dataGoes:false
     property string proxyNote:""
     function refreshProxyNote(){
         const r=proxyStatus?proxyStatus():null
@@ -170,7 +173,7 @@ UiDialog {
         defaultRetryLimit.value=retry.max_attempts || 0
         x11Forward.checked=settings.ssh_forward_x11; x11Allowed.checked=settings.x11_allowed===true; fileConnections.value=settings.file_connections || 16; listedItems.value=settings.listed_items===undefined?20000:settings.listed_items
         sharedLists=(settings.shared_sessions || []).map(l=>({name:l.name,path:l.path}))
-        { const u=settings.updates || {}; updateAddress.text=u.address || ""; updateKey.text=u.key || ""; updateAtStart.checked=u.check_at_start===true;const known=config.act?config.act("update_status",{}):null;config.updatesBuiltIn=!!known && known.ok && known.value.built_in===true; reportPage.text=settings.report_page || "" }
+        { const u=settings.updates || {}; updateAddress.text=u.address || ""; updateKey.text=u.key || ""; updateAtStart.checked=u.check_at_start===true;const known=config.act?config.act("update_status",{}):null;config.updatesBuiltIn=!!known && known.ok && known.value.built_in===true;config.fromStore=!!known && known.ok && known.value.store===true;config.dataGoes=!!known && known.ok && known.value.data_goes===true; reportPage.text=settings.report_page || "" }
         numbers.checked=settings.tab_numbers; closeButtons.checked=settings.tab_close_buttons
         menuVisible.checked=settings.menu_visible; toolbarVisible.checked=settings.toolbar_visible
         toolbarItems=(settings.toolbar_order || []).slice(); toolbarSelection=-1
@@ -234,6 +237,7 @@ UiDialog {
                             IconButton { symbol:"export"; text:"Export configuration…"; onClicked:config.exportRequested() }
                             IconButton { symbol:"import"; text:"Import configuration…"; onClicked:config.importRequested() }
                         }
+                        HelpText { objectName:"DataGoesWithApp"; visible:config.dataGoes; text:"Windows deletes this folder, with your sessions and settings, when you uninstall LinXTerm or reset it in Windows' Settings. To keep them, first use Export configuration here and Export all sessions in the Sessions menu, and save the files somewhere else. Saved passwords are not in those files." }
                         HelpText { text:"Export saves your applied preferences. Import opens a draft for review. Each time you apply a change here, LinXTerm keeps a copy of the preferences you had before." }
                     }
                 }
@@ -536,7 +540,7 @@ UiDialog {
                     }
                 }
                 // Updates: where they are published and the key that signs them.
-                GroupBox { title:"Updates"; Layout.fillWidth:true
+                GroupBox { title:"Updates"; visible:!config.fromStore; Layout.fillWidth:true
                     GridLayout { anchors.fill:parent; columns:2; rowSpacing:6
                         IconLabel { symbol:"globe"; text:"Manifest address" } UiTextField { id:updateAddress; objectName:"updateAddress"; placeholderText:config.updatesBuiltIn ? "Empty: the LinXTerm project's" : "https://…/linxterm-updates.json"; Layout.fillWidth:true }
                         IconLabel { symbol:"key"; text:"Signing key (Ed25519)" } UiTextField { id:updateKey; objectName:"updateKey"; placeholderText:config.updatesBuiltIn ? "Empty: the LinXTerm project's" : "Public key, base64 or hex"; Layout.fillWidth:true }

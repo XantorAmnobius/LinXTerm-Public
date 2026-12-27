@@ -201,32 +201,33 @@ impl qobject::SessionManager {
     fn agent_snapshot(&self) -> Result<Value, String> {
         let directory = self.agent_directory()?;
         let current = std::env::current_exe().map_err(|_| "Cannot locate the MCP command.")?;
-        let parent = current.parent().ok_or("Cannot locate the MCP directory.")?;
-        let filename = if cfg!(windows) {
-            "LinXTerm-MCP.exe"
-        } else {
-            "LinXTerm-MCP"
+        // Without a command the page still has to say who has access.
+        let (adapter, problem) = match linxterm_core::agent_setup::adapter_command(&current) {
+            Ok(adapter) => (adapter, String::new()),
+            Err(problem) => (PathBuf::new(), problem),
         };
-        let installed = parent
-            .parent()
-            .filter(|p| p.file_name().is_some_and(|n| n == "versions"))
-            .and_then(|p| p.parent())
-            .map(|p| p.join(filename));
-        let command = installed.filter(|p| p.is_file()).unwrap_or_else(|| {
-            let deployed = parent.join(filename);
+        let command = if adapter.is_file() || !problem.is_empty() {
+            adapter
+        } else {
+            // A build that is not packaged, or an installation without its launcher.
+            let deployed = current.with_file_name(if cfg!(windows) {
+                "LinXTerm-MCP.exe"
+            } else {
+                "LinXTerm-MCP"
+            });
             if deployed.is_file() {
                 deployed
             } else {
-                parent.join(if cfg!(windows) {
+                current.with_file_name(if cfg!(windows) {
                     "linxterm-cli.exe"
                 } else {
                     "linxterm-cli"
                 })
             }
-        });
+        };
         let profile = self.rust().agent_state.profile.as_ref();
         Ok(
-            json!({"endpoint":self.rust().agent_bridge.as_ref().map(|b|b.path().to_string_lossy().to_string()),"endpoint_path":directory.join("agent.endpoint"),"command":command,
+            json!({"endpoint":self.rust().agent_bridge.as_ref().map(|b|b.path().to_string_lossy().to_string()),"endpoint_path":directory.join("agent.endpoint"),"command":command,"command_problem":problem,
             "global_enabled":profile.is_some_and(|p|p.enabled),"global_input":profile.is_some_and(|p|p.input),"profile_id":profile.map(|p|&p.id),"listening":self.rust().agent_bridge.is_some(),"error":self.rust().agent_state.error,"suspended":self.rust().agent_state.suspended,
             "grants":self.rust().live.grants(),"desktop_count":self.rust().desktops.len(),"last_action":self.rust().live.last_agent_action,"scope":"GUI local/SSH terminal read/input, existing monitoring, and connected visible RDP screenshots/mouse/keyboard, and connected file panels (changes need input). Global read access can inspect saved layouts. Global input access can request an approved change to automatic retries."}),
         )

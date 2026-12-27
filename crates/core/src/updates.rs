@@ -167,6 +167,65 @@ pub fn platform() -> &'static str {
     }
 }
 
+/// LinXTerm's update source for Ubuntu.
+const UBUNTU_SOURCE: &str =
+    "https://github.com/XantorAmnobius/LinXTerm-Public/releases/download/ubuntu";
+
+/// Whether Ubuntu's own updates bring LinXTerm's: `on`, `off` when the source is there but switched off,
+/// as upgrading Ubuntu does to every source but its own, and `none`. Only for the installed .deb.
+pub fn from_ubuntu() -> Option<&'static str> {
+    let installed = cfg!(target_os = "linux")
+        && std::env::var_os("APPIMAGE").is_none()
+        && std::env::current_exe().is_ok_and(|exe| exe.starts_with("/opt/linxterm"));
+    installed.then(|| ubuntu_source(Path::new("/etc/apt/sources.list.d")))
+}
+
+fn ubuntu_source(folder: &Path) -> &'static str {
+    let mut found = "none";
+    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let kind = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+        if !matches!(kind, "sources" | "list") || entry.metadata().is_ok_and(|m| m.len() > 1 << 20)
+        {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        // A .list has one source on each line. A .sources file has a paragraph for each, with a
+        // switch of its own; Ubuntu's upgrade puts a # before the line in the one and
+        // `Enabled: no` in the other.
+        let on = if kind == "list" {
+            text.lines()
+                .filter(|line| line.contains(UBUNTU_SOURCE))
+                .map(|line| line.trim_start().starts_with("deb"))
+                .reduce(|a, b| a || b)
+        } else {
+            let mut each = Vec::new();
+            let (mut named, mut switched_off) = (false, false);
+            for line in text.lines().chain([""]) {
+                let line = line.to_ascii_lowercase();
+                if line.trim().is_empty() {
+                    if named {
+                        each.push(!switched_off);
+                    }
+                    (named, switched_off) = (false, false);
+                } else if !line.starts_with('#') {
+                    named |= line.contains(&UBUNTU_SOURCE.to_ascii_lowercase());
+                    switched_off |= line
+                        .strip_prefix("enabled:")
+                        .is_some_and(|v| matches!(v.trim(), "no" | "false" | "off" | "0"));
+                }
+            }
+            each.into_iter().reduce(|a, b| a || b)
+        };
+        match on {
+            Some(true) => return "on",
+            Some(false) => found = "off",
+            None => {}
+        }
+    }
+    found
+}
+
 /// `1.1.0-candidate2` as numbers to compare: (1, 1, 0, 2). A plain release, such as `1.0.0`, comes
 /// after every version made to be tried before it.
 pub fn version_order(version: &str) -> Option<(u64, u64, u64, u64)> {

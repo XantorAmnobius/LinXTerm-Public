@@ -35,7 +35,8 @@ Download from the [Releases page](https://github.com/XantorAmnobius/LinXTerm-Pub
 - **Windows 11 (x64):** the setup program, for you alone or for everyone on the computer, or a zip. The built-in
   browser is a separate download because of its size: the zip with **Browser** in its name.
 - **Ubuntu and Kubuntu:** one `.deb` for 24.04 and 26.04, a `.deb` for 24.04 with a newer Qt, an AppImage, or an
-  archive.
+  archive. Or add [LinXTerm's update source](docs/getting-started.md#updates-on-ubuntu), and new versions come with
+  Ubuntu's own updates.
 
 The programs are not signed yet, so Windows SmartScreen says that the publisher is unknown. Check the download against
 `SHA256SUMS`, then choose **More info** and **Run anyway**.

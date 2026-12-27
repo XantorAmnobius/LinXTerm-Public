@@ -1034,6 +1034,13 @@ pub fn try_entry(entry: &Entry) -> Result<usize, String> {
 /// Where the adapter that apps should start is, given the program running now: the stable launcher of
 /// an installation, which survives upgrades, or the file beside this one.
 pub fn adapter_command(current: &Path) -> Result<PathBuf, String> {
+    // From the Microsoft Store, the name Windows keeps for it: the path is another after each update.
+    if crate::store_app::package().is_some() {
+        return crate::store_app::name_for("LinXTerm-MCP.exe").ok_or_else(|| {
+            "Windows has LinXTerm's name for other programs turned off, so AI apps could not start it. Turn LinXTerm on in Windows' Settings, Apps, Advanced app settings, App execution aliases."
+                .to_string()
+        });
+    }
     let parent = current
         .parent()
         .ok_or("The program's folder is not known.")?;

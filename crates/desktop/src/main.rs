@@ -42,8 +42,12 @@ fn main() -> std::process::ExitCode {
     // window, and nothing of Qt.
     if std::env::args().nth(1).as_deref() == Some(linxterm_core::reports_service::ARGUMENT) {
         let args: Vec<String> = std::env::args().skip(1).collect();
-        let outcome = linxterm_core::reports_service::Options::from_args(&args)
-            .and_then(linxterm_core::reports_service::run);
+        let outcome = if args.len() == 1 && linxterm_core::store_app::package().is_some() {
+            linxterm_core::reports_service::start_listed()
+        } else {
+            linxterm_core::reports_service::Options::from_args(&args)
+                .and_then(linxterm_core::reports_service::run)
+        };
         return match outcome {
             Ok(()) => std::process::ExitCode::SUCCESS,
             Err(problem) => {

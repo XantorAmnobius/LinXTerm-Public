@@ -17,6 +17,8 @@ UiDialog {
     property string mode:"list"
     property string outcome:""
     property bool failed:false
+    // The list itself was refused: its reason goes once it can be read again.
+    property bool refused:false
     property bool everyApp:false
     property string customError:""
     // How a settings file can hold its servers, for an app a person adds. The first is what most use.
@@ -41,7 +43,7 @@ UiDialog {
     modal:true;anchors.centerIn:parent;width:Math.min(780,parent.width-40);height:Math.min(660,parent.height-40);title:"Set up AI apps";standardButtons:Dialog.NoButton
     function options(extra){return Object.assign({input:inputOption.checked,local:localOption.checked},extra||{})}
     function call(command,args){return JSON.parse(manager.agent_action(command,JSON.stringify(args)))}
-    function refresh(){const r=call("setup_list",options());if(!r.ok){outcome=r.error;failed=true;return}if(JSON.stringify(r.value.apps)!==JSON.stringify(apps))apps=r.value.apps;customError=r.value.custom_error || "";adapter=r.value.adapter;adapterAvailable=r.value.adapter_available;checking=r.value.checking;check=r.value.check}
+    function refresh(){const r=call("setup_list",options());if(!r.ok){outcome=r.error;failed=refused=true;adapter="";adapterAvailable=false;return}if(refused){refused=failed=false;outcome=""}if(JSON.stringify(r.value.apps)!==JSON.stringify(apps))apps=r.value.apps;customError=r.value.custom_error || "";adapter=r.value.adapter;adapterAvailable=r.value.adapter_available;checking=r.value.checking;check=r.value.check}
     function show(id,next){chosen=id;mode=next}
     function install(){
         const r=call("setup_install",options({id:chosen}))
@@ -75,14 +77,14 @@ UiDialog {
         UiCheckBox {id:inputOption;objectName:"SetupInput";visible:dialog.mode==="list";checked:true;text:"Let apps type into shared tabs, if Global agent access also allows it and the approval rules agree";onToggled:dialog.refresh();font.pixelSize:AppStyle.Typography.px(11)}
         UiCheckBox {id:localOption;objectName:"SetupLocal";visible:dialog.mode==="list";text:"Let apps open their own local shells on this computer";onToggled:dialog.refresh();font.pixelSize:AppStyle.Typography.px(11)}
         UiLabel {visible:dialog.mode==="list" && dialog.customError.length>0;text:dialog.customError;textFormat:Text.PlainText;wrapMode:Text.WordWrap;Layout.fillWidth:true;color:AppStyle.Theme.color("#e4b16b");font.pixelSize:AppStyle.Typography.px(11)}
-        UiLabel {visible:dialog.mode==="list" && !dialog.adapterAvailable;text:"LinXTerm's adapter is not at "+dialog.adapter+", so setting up here is not available. Install LinXTerm first.";textFormat:Text.PlainText;wrapMode:Text.WordWrap;Layout.fillWidth:true;color:AppStyle.Theme.color("#e4b16b");font.pixelSize:AppStyle.Typography.px(11)}
+        UiLabel {visible:dialog.mode==="list" && dialog.adapter.length>0 && !dialog.adapterAvailable;text:"LinXTerm's adapter is not at "+dialog.adapter+", so setting up here is not available. Install LinXTerm first.";textFormat:Text.PlainText;wrapMode:Text.WordWrap;Layout.fillWidth:true;color:AppStyle.Theme.color("#e4b16b");font.pixelSize:AppStyle.Typography.px(11)}
         RowLayout {visible:dialog.mode==="list";Layout.fillWidth:true;spacing:AppStyle.Density.gap
             UiTextField {id:appSearch;objectName:"SetupSearch";Layout.fillWidth:true;maximumLength:60;placeholderText:"Find an app by name"}
             UiCheckBox {id:everyOption;objectName:"SetupEvery";checked:dialog.everyApp;text:"Also show apps not found here";onToggled:dialog.everyApp=checked;font.pixelSize:AppStyle.Typography.px(11)}
         }
         ListView {id:appList;objectName:"SetupList";visible:dialog.mode==="list";Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:120;clip:true;model:dialog.shown;spacing:2;boundsBehavior:Flickable.StopAtBounds
             ScrollBar.vertical:ScrollBar {policy:appList.contentHeight>appList.height?ScrollBar.AlwaysOn:ScrollBar.AsNeeded}
-            UiLabel {anchors.centerIn:parent;visible:dialog.shown.length===0;text:appSearch.text.trim()?"No app here has that name. Add another app below.":"No AI app was found on this computer. Show the others, or add one below.";textFormat:Text.PlainText;color:AppStyle.Theme.color("#999999")}
+            UiLabel {anchors.centerIn:parent;visible:dialog.shown.length===0 && dialog.adapter.length>0;text:appSearch.text.trim()?"No app here has that name. Add another app below.":"No AI app was found on this computer. Show the others, or add one below.";textFormat:Text.PlainText;color:AppStyle.Theme.color("#999999")}
             delegate:Rectangle {
                 required property var modelData
                 width:appList.width-14;height:appRow.implicitHeight+10;color:AppStyle.Theme.color("#1b1b1b");border.color:AppStyle.Theme.color("#3a3a3a")

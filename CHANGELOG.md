@@ -1,5 +1,24 @@
 # Release notes
 
+## 0.9.1
+
+### Fixed
+
+- **A web page could be opened without its proxy or VPN.** It happened to a session set to open in Chrome, with a proxy or
+  a VPN of its own, on a computer where Chrome is not installed but LinXTerm's own browser is. The page was then shown in
+  LinXTerm's browser, straight from the site. LinXTerm now refuses to open it and says what is missing. If you use web
+  sessions with a proxy or a VPN, please update.
+- A web session set to Firefox, with a proxy, opens at once. It asked for LinXTerm to be started again first.
+- A web session to a page on this computer, with a proxy of its own, opens. It asked for LinXTerm to be started again every
+  time. Such pages never go through a proxy.
+- Reports that are polled while LinXTerm is closed start right away, even where the system does not let LinXTerm start
+  when you sign in. The reports window says so.
+
+### New
+
+- **Updates with Ubuntu's own.** Add LinXTerm's signed update source once, and each new version comes with your other
+  updates. See [Updates on Ubuntu](docs/getting-started.md#updates-on-ubuntu).
+
 ## 0.9.0
 
 The first public release of LinXTerm, for Windows 11 and for Ubuntu and Kubuntu 24.04 and 26.04.
@@ -113,6 +132,6 @@ known issues below, and tell us what you find.
 - **Startup macros** start at the first output after sign-in. For Telnet and serial sessions, begin the macro with a
   Wait.
 - **X11 on Windows:** programs open in windows of their own, not inside a tab, and an X server has to be installed.
-- **Updating:** this release cannot look for a newer one by itself yet, so please look at the Releases page. The versions
-  installed before are kept, so that you can go back; LinXTerm does not remove them by itself.
+- **Updating:** this release cannot look for a newer one by itself yet, so please look at the Releases page. On Windows, the
+  versions installed before are kept, so that you can go back; LinXTerm does not remove them by itself.
 - **Not there yet:** a download for the Mac, and translations.

@@ -39,13 +39,14 @@ UiDialog {
         }
         UiLabel {text:"MCP executable command";font.bold:true}
         UiTextField {text:dialog.state.command || "";readOnly:true;selectByMouse:true;Layout.fillWidth:true}
+        UiLabel {objectName:"AgentCommandProblem";visible:text.length>0;text:dialog.state.command_problem || "";textFormat:Text.PlainText;wrapMode:Text.WordWrap;Layout.fillWidth:true;color:AppStyle.Theme.color("#e4b16b");font.pixelSize:AppStyle.Typography.px(11)}
         UiLabel {text:"Arguments (JSON array; enter each item as a separate argument)";font.bold:true}
         UiTextField {text:dialog.state.endpoint_path ? JSON.stringify(dialog.mcpArguments()) : "";readOnly:true;selectByMouse:true;Layout.fillWidth:true}
-        UiLabel {text:"Install LinXTerm before copying this: the command and its file then stay the same through restarts and updates. LinXTerm changes the settings of an AI app only when you press its button under Set up AI apps.";textFormat:Text.PlainText;wrapMode:Text.WordWrap;Layout.fillWidth:true;color:AppStyle.Theme.color("#aaaaaa");font.pixelSize:AppStyle.Typography.px(11)}
+        UiLabel {text:(manager.from_store?"The command and its file stay the same through restarts and updates.":"Install LinXTerm before copying this: the command and its file then stay the same through restarts and updates.")+" LinXTerm changes the settings of an AI app only when you press its button under Set up AI apps.";textFormat:Text.PlainText;wrapMode:Text.WordWrap;Layout.fillWidth:true;color:AppStyle.Theme.color("#aaaaaa");font.pixelSize:AppStyle.Typography.px(11)}
         // The buttons go onto another line when they do not fit, at any interface font size.
         Flow {
             Layout.fillWidth:true;spacing:AppStyle.Density.gap
-            IconButton {symbol:"copy";text:"Copy command";onClicked:dialog.copyRequested(dialog.state.command || "")}
+            IconButton {symbol:"copy";text:"Copy command";enabled:!!dialog.state.command;onClicked:dialog.copyRequested(dialog.state.command || "")}
             IconButton {symbol:"copy";text:"Copy MCP arguments";onClicked:dialog.copyRequested(JSON.stringify(dialog.mcpArguments()))}
         }
         Flow {

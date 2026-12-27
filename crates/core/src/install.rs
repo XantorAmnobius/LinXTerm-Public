@@ -214,6 +214,9 @@ fn version_of(program: &Path) -> Option<(PathBuf, String)> {
 /// What to start, or to write down for later, in place of LinXTerm's own `program`: the launcher of
 /// the installation it is in, which goes on working after updates; or the program itself.
 pub fn launcher_for(program: &Path) -> PathBuf {
+    if let Some(kept) = crate::store_app::name_for(&name("LinXTerm")) {
+        return kept;
+    }
     version_of(program)
         .map(|(root, _)| root.join(name("LinXTerm")))
         .filter(|launcher| launcher.is_file())
@@ -627,10 +630,16 @@ pub mod integration {
     /// Writes a shortcut through Windows' own shortcut object. The paths go in by the environment,
     /// never into the script's text, so no path can change what the script does.
     fn shortcut(file: &Path, target: &Path, arguments: &str) -> Result<(), String> {
-        let script = "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LINXTERM_LINK);$s.TargetPath=$env:LINXTERM_TARGET;$s.Arguments=$env:LINXTERM_ARGUMENTS;$s.WorkingDirectory=$env:LINXTERM_FOLDER;$s.IconLocation=$env:LINXTERM_TARGET+',0';$s.Description='LinXTerm';$s.Save()";
+        let script = "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LINXTERM_LINK);$s.TargetPath=$env:LINXTERM_TARGET;$s.Arguments=$env:LINXTERM_ARGUMENTS;$s.WorkingDirectory=$env:LINXTERM_FOLDER;$s.IconLocation=$env:LINXTERM_ICON;$s.Description='LinXTerm';$s.Save()";
         if let Some(folder) = file.parent() {
             std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
         }
+        // The name Windows keeps for a program from the Store has no picture in it.
+        let icon = crate::store_app::icon().unwrap_or_else(|| {
+            let mut own = target.as_os_str().to_os_string();
+            own.push(",0");
+            own
+        });
         let status = Command::new("powershell.exe")
             .args([
                 "-NoProfile",
@@ -643,6 +652,7 @@ pub mod integration {
             .env("LINXTERM_LINK", file)
             .env("LINXTERM_TARGET", target)
             .env("LINXTERM_ARGUMENTS", arguments)
+            .env("LINXTERM_ICON", icon)
             .env("LINXTERM_FOLDER", target.parent().unwrap_or(target))
             .creation_flags(NO_WINDOW)
             .status()

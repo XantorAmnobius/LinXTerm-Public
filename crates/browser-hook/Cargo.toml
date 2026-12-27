@@ -1,6 +1,6 @@
 [package]
 name = "linxterm-browser-hook"
-version = "0.9.0"
+version = "0.9.1"
 authors = ["Xantor Amnobius"]
 license = "MIT"
 edition = "2021"

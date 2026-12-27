@@ -112,6 +112,32 @@ impl Here<'_> {
     }
 }
 
+/// For LinXTerm without a browser of its own, as from the Microsoft Store: a session that would open
+/// there, because it was saved so or because its Chrome or Firefox is missing here, opens in one that
+/// `usable` finds. In a tab if it can be; Edge, which every Windows has, opens in its own window.
+pub fn open_in_installed(settings: &mut crate::Settings, usable: impl Fn(Kind) -> bool) {
+    let crate::Settings::Browser {
+        chrome,
+        firefox,
+        open_in: open_in @ None,
+        ..
+    } = settings
+    else {
+        return;
+    };
+    if (*chrome && usable(Kind::Chrome)) || (*firefox && usable(Kind::Firefox)) {
+        return;
+    }
+    let found = [Kind::Chrome, Kind::Firefox, Kind::Edge]
+        .into_iter()
+        .find(|kind| usable(*kind));
+    if let Some(kind) = found {
+        *chrome = kind == Kind::Chrome;
+        *firefox = kind == Kind::Firefox;
+        *open_in = (kind == Kind::Edge).then_some(kind);
+    }
+}
+
 /// The program for a browser, if it is installed.
 pub fn find(kind: Kind, here: &Here) -> Option<PathBuf> {
     match here.platform {

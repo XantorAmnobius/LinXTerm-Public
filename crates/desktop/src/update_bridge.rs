@@ -30,6 +30,9 @@ pub fn new_job() -> Arc<Mutex<UpdateJob>> {
 impl qobject::SessionManager {
     /// Starts a check on its own thread; the window reads how it went.
     pub(super) fn start_update_check(&self) -> Result<(), String> {
+        if linxterm_core::store_app::package().is_some() {
+            return Err("The Microsoft Store keeps this LinXTerm up to date.".into());
+        }
         let settings = self.rust().workspace.preferences.updates.clone();
         settings.validate()?;
         if !settings.ready() {
@@ -84,6 +87,11 @@ impl qobject::SessionManager {
                     "built_in": updates::built_in(),
                     "current": linxterm_core::package_version().unwrap_or_else(|| "development build".into()),
                     "platform": updates::platform(),
+                    // The .deb: whether Ubuntu's own updates bring LinXTerm's.
+                    "ubuntu": updates::from_ubuntu(),
+                    // The Store's package: its updates come from there, and its data goes with it.
+                    "store": linxterm_core::store_app::package().is_some(),
+                    "data_goes": self.rust().path.as_deref().is_some_and(linxterm_core::store_app::goes_with_app),
                 }))
             }
             "update_check" => {

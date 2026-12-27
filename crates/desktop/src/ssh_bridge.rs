@@ -117,7 +117,11 @@ impl qobject::SessionManager {
         } else {
             "LinXTerm-MCP"
         });
-        let helper = if deployed.is_file() {
+        // OpenSSH starts it: from the Microsoft Store, by the name Windows keeps for it.
+        let kept = linxterm_core::store_app::name_for("LinXTerm-MCP.exe");
+        let helper = if let Some(kept) = kept {
+            kept
+        } else if deployed.is_file() {
             deployed
         } else {
             directory.join(if cfg!(windows) {

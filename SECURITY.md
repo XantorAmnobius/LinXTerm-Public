@@ -21,6 +21,7 @@ Only the latest release is supported. Please check a problem against it before r
   are saved only if you choose, in the operating system's credential store. LinXTerm shows or exports them only after the
   master password you set.
 - **Nothing connects** until you ask.
+- **Packages for Ubuntu** come signed from LinXTerm's update source. The key's fingerprint is `EE44 AC10 613F 8E1B 2535  4BB0 4CFA 11A7 8E31 4A37`.
 - **Servers are checked.** SSH host keys and certificates are shown for you to confirm, and Enter never confirms them.
 - **A session that goes through a VPN** connects through it or not at all.
 - **AI agents** get only the access they were given, and your approval list and the risk meter judge what they run.

@@ -92,7 +92,7 @@ UiDialog {
     function loadSignIn(){
         signInProblem="";signInPlace.clear()
         if(!signInPage)return
-        if(!signInPlace.open("VpnSignInPage.qml",{start:signInPage}))signInProblem="Signing in on a web page needs the browser engine, which LinXTerm did not find here: a browser tab says how to add it."
+        if(!signInPlace.open("VpnSignInPage.qml",{start:signInPage}))signInProblem=manager.from_store?"This VPN signs in on a web page, which needs a browser inside LinXTerm. LinXTerm from the Microsoft Store does not have one, so it cannot sign in to this VPN.":"Signing in on a web page needs the browser engine, which LinXTerm did not find here: a browser tab says how to add it."
     }
     function cancelSignIn(){signInDialog.close();return disconnectVpn()}
     function trust(){

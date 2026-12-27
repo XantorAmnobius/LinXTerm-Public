@@ -11,6 +11,10 @@ fn usable(folder: PathBuf) -> Option<PathBuf> {
 }
 
 fn find(program: &Path, qt: &str) -> Option<PathBuf> {
+    // The Store wants a browser's engine no more than two versions old, which Qt's is not.
+    if linxterm_core::store_app::package().is_some() {
+        return None;
+    }
     if let Some(chosen) = std::env::var_os("LINXTERM_BROWSER_COMPONENT") {
         return usable(PathBuf::from(chosen));
     }

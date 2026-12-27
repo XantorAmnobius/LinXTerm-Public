@@ -278,9 +278,8 @@ fn run() -> Result<(), String> {
             outcome?
         }
         Some("mcp-config")=>{
-            let exe=std::env::current_exe().map_err(|_|"Cannot locate the installed adapter.")?;let parent=exe.parent().ok_or("Cannot locate the adapter directory.")?;
-            let root=parent.parent().filter(|p|p.file_name().is_some_and(|n|n=="versions")).and_then(|p|p.parent()).unwrap_or(parent);
-            let command=root.join(if cfg!(windows){"LinXTerm-MCP.exe"}else{"LinXTerm-MCP"});
+            let exe=std::env::current_exe().map_err(|_|"Cannot locate the installed adapter.")?;
+            let command=linxterm_core::agent_setup::adapter_command(&exe)?;
             let path=linxterm_core::default_store_path()?;let endpoint=path.parent().ok_or("Cannot locate application data.")?.join("agent.endpoint");
             println!("[mcp_servers.linxterm]\ncommand = {}\nargs = {}",serde_json::to_string(&command).unwrap(),serde_json::json!(["mcp","--attach-gui",endpoint,"--allow-gui-input"]));
         }

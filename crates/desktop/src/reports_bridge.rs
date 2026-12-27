@@ -744,11 +744,15 @@ impl qobject::SessionManager {
                 saved.background = on;
                 saved.save(&self.reports_path()?)?;
                 self.as_mut().rust_mut().reports.saved = Some(saved);
-                reports_service::set_autostart(&directory, on)?;
+                // Refused at sign-in, it can still poll from now on: the window tells the person so.
+                let refused = match reports_service::set_autostart(&directory, on) {
+                    Err(problem) if on => problem,
+                    other => other.map(|()| String::new())?,
+                };
                 if on && reports_service::status(&directory).is_none() {
                     reports_service::start_now(&directory, &[])?;
                 }
-                Ok(json!({"background":on}))
+                Ok(json!({"background":on,"refused":refused}))
             }
             "reports_pause" => {
                 self.as_mut().rust_mut().reports.paused = payload["paused"] == true;

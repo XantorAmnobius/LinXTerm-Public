@@ -20,10 +20,19 @@ powershell -ExecutionPolicy Bypass -File .\Install-LinXTerm-Browser.ps1
 
 If LinXTerm is installed for everyone, run it as administrator with `-InstallationRoot "C:\Program Files\LinXTerm"` added.
 
-**Ubuntu and Kubuntu.** One `.deb` serves 24.04 and 26.04:
+**Ubuntu and Kubuntu 24.04 and 26.04.** Add LinXTerm's update source and install it:
 
 ```sh
-sudo apt install ./LinXTerm-0.9.0-Ubuntu-x64.deb
+sudo wget -O /etc/apt/sources.list.d/linxterm.sources https://github.com/XantorAmnobius/LinXTerm-Public/releases/download/ubuntu/linxterm.sources
+sudo apt update
+sudo apt install linxterm
+```
+
+New versions then come with Ubuntu's own updates: see [Updates on Ubuntu](#updates-on-ubuntu). Without the source, download
+a package from the Releases page:
+
+```sh
+sudo apt install ./LinXTerm-0.9.1-Ubuntu-x64.deb
 ```
 
 - The `.deb` with **CurrentQt** in its name is for 24.04. It carries a newer Qt, which the built-in browser needs for ad
@@ -31,7 +40,34 @@ sudo apt install ./LinXTerm-0.9.0-Ubuntu-x64.deb
 - The AppImage runs without installing: make it executable and start it.
 - The archive holds the program and `Install-LinXTerm.sh`, which installs it for you alone.
 
-LinXTerm is not signed yet. Check your download against `SHA256SUMS` on the release page.
+The programs themselves are not signed yet. Check a download from the Releases page against `SHA256SUMS` there.
+
+### Updates on Ubuntu
+
+Two commands add LinXTerm's update source. If you installed a LinXTerm `.deb` before, the next update replaces it:
+
+```sh
+sudo wget -O /etc/apt/sources.list.d/linxterm.sources https://github.com/XantorAmnobius/LinXTerm-Public/releases/download/ubuntu/linxterm.sources
+sudo apt update
+```
+
+Upgrading Ubuntu itself switches off every source but its own. The same commands switch LinXTerm's on again.
+
+The file `linxterm.sources` tells Ubuntu where LinXTerm's packages are and which key signs them. Ubuntu refuses a package that
+is not signed with that key, and uses the key for nothing else. Its fingerprint is:
+
+```text
+EE44 AC10 613F 8E1B 2535  4BB0 4CFA 11A7 8E31 4A37
+```
+
+To see the one in your file:
+
+```sh
+sed -n 's/^\(Signed-By:\)\? \.\?//p' /etc/apt/sources.list.d/linxterm.sources | gpg --show-keys --with-fingerprint
+```
+
+- On 24.04, `sudo apt install linxterm-current-qt` gives you the package with the newer Qt instead.
+- To stop, delete `/etc/apt/sources.list.d/linxterm.sources`. LinXTerm stays installed.
 
 ## Your first session
 

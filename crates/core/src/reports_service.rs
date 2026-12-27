@@ -201,7 +201,8 @@ impl Own {
 /// At the window's start: an entry an earlier version made, naming that version's own program, is
 /// written again for what is installed now. One the person has removed stays removed.
 pub fn renew_autostart(folder: &Path) {
-    if autostart(folder) {
+    // Windows' own startup entry for an app from the Store names no program that could be old.
+    if crate::store_app::package().is_none() && autostart(folder) {
         let _ = set_autostart(folder, true);
     }
 }
@@ -272,8 +273,26 @@ fn start_from(program: &Path, folder: &Path, extra: &[String]) -> Result<(), Str
         .map_err(|e| format!("Cannot start the background program: {e}"))
 }
 
+/// Starts the background program of each data folder that asked for it. Windows' startup entry for
+/// LinXTerm from the Microsoft Store names no folder, so this is what it starts.
+pub fn start_listed() -> Result<(), String> {
+    let mut problem = None;
+    for folder in crate::store_app::folders_at_sign_in() {
+        // A workspace that has gone stays in the list until its reports are switched off.
+        if folder.is_dir() && status(&folder).is_none() {
+            if let Err(e) = start_now(&folder, &[]) {
+                problem = Some(e);
+            }
+        }
+    }
+    problem.map_or(Ok(()), Err)
+}
+
 /// Where the entry that starts it at sign-in is, as a person would look for it.
 pub fn autostart_place(folder: &Path) -> String {
+    if crate::store_app::package().is_some() {
+        return "Windows' Settings, Apps, Startup".into();
+    }
     #[cfg(windows)]
     {
         format!(
@@ -297,11 +316,17 @@ pub fn autostart_name(folder: &Path) -> String {
 
 /// Starts the program at each sign-in, or no longer.
 pub fn set_autostart(folder: &Path, on: bool) -> Result<(), String> {
+    if let Some(package) = crate::store_app::package() {
+        return crate::store_app::set_at_sign_in(package, folder, on);
+    }
     platform::set(folder, on)
 }
 
 /// Whether the program is started at sign-in.
 pub fn autostart(folder: &Path) -> bool {
+    if let Some(package) = crate::store_app::package() {
+        return crate::store_app::at_sign_in(package, folder);
+    }
     platform::get(folder)
 }
 
