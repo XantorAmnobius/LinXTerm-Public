@@ -40,7 +40,29 @@ sudo apt install ./LinXTerm-0.9.1-Ubuntu-x64.deb
 - The AppImage runs without installing: make it executable and start it.
 - The archive holds the program and `Install-LinXTerm.sh`, which installs it for you alone.
 
+**A Mac with Apple silicon.** See [The Mac preview](#the-mac-preview).
+
 The programs themselves are not signed yet. Check a download from the Releases page against `SHA256SUMS` there.
+
+### The Mac preview
+
+For Macs with Apple silicon (M1 or newer) and macOS 13 or newer. It is new, and has been tried on
+one Mac so far, with macOS 27.
+
+1. Open the disk image and drag LinXTerm to **Applications**.
+2. Start LinXTerm. macOS says that it could not check it, because LinXTerm is not signed with Apple yet. Close that message.
+3. Open **System Settings → Privacy & Security**, find LinXTerm near the bottom, and choose **Open Anyway**. macOS asks this
+   once for each version.
+
+What is different on a Mac:
+
+- Control goes to the terminal or the remote desktop. Command+C and Command+V copy and paste. Some texts in LinXTerm still
+  name the Ctrl shortcuts of Windows and Linux.
+- Web pages open in LinXTerm's own browser, which is in the app. Your installed Chrome or Firefox cannot be shown in a tab.
+- X11 programs need [XQuartz](https://www.xquartz.org).
+- Remote desktops cannot carry serial ports, or files on the clipboard.
+- After an update, macOS can ask again whether LinXTerm may use the passwords it saved in the Keychain.
+- To update, download the new disk image and replace the app.
 
 ### Updates on Ubuntu
 

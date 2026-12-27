@@ -35,6 +35,10 @@ oldest=$(sed -n 's/^ *set(QT_SUPPORTED_MIN_MACOS_VERSION "\([0-9.]*\)").*/\1/p' 
 [ -n "$oldest" ] || { echo "The Qt at $qt does not say which macOS it needs." >&2; exit 1; }
 case $oldest in *.*) ;; *) oldest=$oldest.0;; esac
 export MACOSX_DEPLOYMENT_TARGET=$oldest CARGO_PROFILE_RELEASE_STRIP=none CARGO_TARGET_DIR=$target
+# Compilers write the paths of what they build into programs, and a path in a home folder names its account. The
+# linker adds those of every object file, for debuggers: -S leaves them out and keeps the names of functions.
+export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--remap-path-prefix=$HOME=/build -Clink-arg=-Wl,-S"
+export CFLAGS="${CFLAGS:+$CFLAGS }-ffile-prefix-map=$HOME=/build" CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-ffile-prefix-map=$HOME=/build"
 cd "$project"
 step "Building LinXTerm" cargo build --release --locked -p linxterm -p linxterm-cli
 step "Building the file share helper" cargo build --release --locked --manifest-path crates/smb-bridge/Cargo.toml --target-dir "$target/smb-bridge"
@@ -177,6 +181,8 @@ This package does not restrict reverse engineering for debugging modifications t
 NOTE
 step "Gathering the notices" /usr/bin/python3 scripts/add-notices.py "$resources" "${CARGO_HOME:-$HOME/.cargo}/registry/src" "$project"
 
+named=$(LC_ALL=C grep -rlaF -- "$HOME/" "$stage" || true)
+[ -z "$named" ] || { echo "The home folder of this account is named in:" >&2; echo "$named" >&2; exit 1; }
 # From the inside out: each signature covers those within it.
 extra=(); [ "$identity" = - ] || extra=(--options runtime --timestamp)
 sign() { codesign --force --sign "$identity" ${extra[@]+"${extra[@]}"} "$@"; }

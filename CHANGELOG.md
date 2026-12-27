@@ -134,4 +134,6 @@ known issues below, and tell us what you find.
 - **X11 on Windows:** programs open in windows of their own, not inside a tab, and an X server has to be installed.
 - **Updating:** this release cannot look for a newer one by itself yet, so please look at the Releases page. On Windows, the
   versions installed before are kept, so that you can go back; LinXTerm does not remove them by itself.
-- **Not there yet:** a download for the Mac, and translations.
+- **Mac:** the download is a first preview. What is different there is in
+  [Getting started](docs/getting-started.md#the-mac-preview).
+- **Not there yet:** translations.
