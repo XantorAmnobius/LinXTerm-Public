@@ -46,6 +46,8 @@ Item {
     property bool forceSave:false
     property bool closeAfterSave:false
     property bool discard:false
+    /// Whether it was saved since it was opened, which names the older side of a comparison.
+    property bool wasSaved:false
     property int line:1
     property int column:1
     readonly property bool busy:pendingKind.length>0
@@ -150,13 +152,18 @@ Item {
         }
         return false
     }
+    readonly property alias comparison:compareView
+    readonly property int tabColumns:definition.indent && definition.indent.tabs?stepSize:8
+    /// Puts text in place of a part of this one, as one step to undo.
+    function replaceText(from,to,text){highlight.replace(from,to,text);if(area.text===unchangedText)dirty=false}
     readonly property alias highlighter:highlight
     readonly property alias helper:help
     signal finished()
     readonly property string title:(dirty?"* ":"")+safe(fileName)+(source.length?" ("+safe(source)+")":"")+" - LinXTerm editor"
     readonly property string tabTitle:(dirty?"* ":"")+safe(fileName)
     /// The full path as people write it: this computer's Windows paths with their drive letter first.
-    readonly property string shownPath:{const m=path.match(/^\/([A-Za-z]:)(\/.*)?$/);return safe(m?(m[1]+(m[2]||"/")).replace(/\//g,"\\"):path)}
+    readonly property string shownPath:asWritten(path)
+    function asWritten(path){const m=path.match(/^\/([A-Za-z]:)(\/.*)?$/);return safe(m?(m[1]+(m[2]||"/")).replace(/\//g,"\\"):path)}
     function safe(value){return value.replace(/[\u0000-\u001f\u007f]/g,c=>"\\x"+c.charCodeAt(0).toString(16).padStart(2,"0"))}
     function act(command,payload){return JSON.parse(manager.sftp_action(command,JSON.stringify(Object.assign({id:target},payload)),""))}
     function begin(kind,operation){pendingKind=kind;pendingOperation=operation;attempts=0;submitPending()}
@@ -192,12 +199,12 @@ Item {
         // saving can never silently alter a line nobody touched.
         protectedText=area.text!==result.text
         findLanguage();fileStep=stepOf(area.text)
-        dirty=false;loaded=true;failed=false;area.cursorPosition=0;area.forceActiveFocus()
+        dirty=false;wasSaved=false;loaded=true;failed=false;area.cursorPosition=0;area.forceActiveFocus()
         message=protectedText?"Read-only: this file has characters the editor cannot keep unchanged, such as non-breaking spaces or lone carriage returns. Download it to edit.":mixedEndings?"Mixed line endings: saving writes "+endingName()+" throughout.":guessedEncoding?"Not UTF-8, so opened as "+encodingName(encoding)+". If it looks wrong, reopen it as another encoding.":"Opened."
     }
     function endingName(){return lineEnding==="crlf"?"CRLF":"LF"}
     function saved(edit){
-        version=edit.version;path=edit.path;forceSave=false
+        version=edit.version;path=edit.path;forceSave=false;wasSaved=true
         dirty=area.text!==savedText;unchangedText=savedText;savedText="";failed=false;message="Saved."
         // Closed while an earlier save was still on its way: what was typed since is saved as well first.
         if(closeAfterSave && dirty){save(false);return}
@@ -225,7 +232,7 @@ Item {
     }
     /// Closes this tab, asking first about unsaved text.
     function close(){if(dirty && !discard){raiseUnsaved();return}finished()}
-    function focusText(){area.forceActiveFocus()}
+    function focusText(){if(compareView.visible)compareView.takeFocus();else area.forceActiveFocus()}
     function find(backward){
         const needle=findField.text.toLowerCase();if(!needle.length)return false
         const hay=area.text.toLowerCase()
@@ -253,16 +260,33 @@ Item {
         anchors.fill:parent;spacing:0
         RowLayout {
             Layout.fillWidth:true;Layout.margins:4;spacing:4
+            // On more than one line where the window or the font leaves no room for one.
+            Flow {
+            Layout.fillWidth:true;spacing:4
             IconButton {symbol:"save";text:"Save";enabled:editor.loaded && !editor.protectedText && !editor.busy;onClicked:editor.save(false)}
+            IconButton {objectName:"EditorPreview";symbol:"view";text:"Preview changes";enabled:editor.loaded && !editor.protectedText && (editor.dirty || editor.encoding!==editor.readEncoding);onClicked:compareView.showSaved()
+                ToolTip.visible:hovered;ToolTip.delay:600;ToolTip.text:"Your text beside what was last saved, before you save it"}
+            IconButton {objectName:"EditorCompare";symbol:"transfer";text:"Compare\u2026";enabled:editor.loaded;onClicked:compareMenu.popup();ToolTip.visible:hovered;ToolTip.delay:600;ToolTip.text:"This file beside another one"
+                IconMenu {id:compareMenu;objectName:"EditorCompareMenu"
+                    Controls.MenuItem {objectName:"CompareServer";text:editor.source==="This computer"?"With the file as it is on disk now":"With the file on the server now";enabled:!editor.busy;onTriggered:compareView.showServer()}
+                    Controls.MenuItem {objectName:"CompareRemote";text:"With another remote file\u2026";onTriggered:compareWith.show()}
+                    Controls.MenuItem {objectName:"CompareLocal";text:"With a file on this computer\u2026";onTriggered:compareLocal.open()}
+                    IconMenu {id:compareOpen;title:"With an open file";enabled:editor.otherDocuments.length>0
+                        Repeater {model:editor.otherDocuments
+                            Controls.MenuItem {required property var modelData;text:AppStyle.Typography.plain(modelData.safe(modelData.fileName)+(modelData.source.length?" ("+modelData.safe(modelData.source)+")":""));onTriggered:compareView.showDocument(modelData)}
+                        }
+                    }
+                }
+            }
             IconButton {symbol:"refresh";text:"Reload";enabled:!editor.busy && editor.version.length>0;onClicked:{if(editor.dirty)reloadDialog.open();else editor.reload()}}
             IconButton {symbol:"export";text:"Save local copy…";enabled:editor.loaded;onClicked:{localDialog.selectedFile=editor.manager.download_file_url(editor.fileName);localDialog.open()}}
             UiCheckBox {id:wrap;text:"Wrap lines"}
             UiCheckBox {id:lineNumbers;objectName:"EditorShowLines";text:"Line numbers";checked:true;enabled:!wrap.checked}
             UiCheckBox {id:colours;objectName:"EditorColours";text:"Colours";checked:true;visible:editor.language.length>0}
             IconButton {objectName:"EditorHelpChangeButton";symbol:"edit";text:"Ask AI\u2026";enabled:help.usable;onClicked:help.askForChange();ToolTip.visible:hovered;ToolTip.delay:600;ToolTip.text:"Have the AI model you chose change what is selected, or write at the cursor (Ctrl+K)"}
-            Item {Layout.fillWidth:true}
-            UiTextField {id:findField;Layout.fillWidth:true;Layout.minimumWidth:80;Layout.maximumWidth:220;placeholderText:"Find";selectByMouse:true;onAccepted:editor.find(false)}
-            IconButton {symbol:"find";text:"Next";onClicked:editor.find(false)}
+            }
+            UiTextField {id:findField;Layout.alignment:Qt.AlignTop;Layout.preferredWidth:180;Layout.minimumWidth:80;placeholderText:"Find";selectByMouse:true;onAccepted:editor.find(false)}
+            IconButton {Layout.alignment:Qt.AlignTop;symbol:"find";text:"Next";onClicked:editor.find(false)}
         }
         RowLayout {
             Layout.fillWidth:true;Layout.fillHeight:true;spacing:0
@@ -280,7 +304,7 @@ Item {
             id:scroller;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
             TextArea {
                 id:area;readOnly:!editor.loaded || editor.protectedText;textFormat:TextEdit.PlainText;selectByMouse:true;persistentSelection:true;color:AppStyle.Theme.color("#dedede");selectionColor:AppStyle.Theme.color("#42637a");selectedTextColor:AppStyle.Theme.color("#ffffff")
-                wrapMode:wrap.checked?TextEdit.Wrap:TextEdit.NoWrap;tabStopDistance:fontMetrics.averageCharacterWidth*(editor.definition.indent && editor.definition.indent.tabs?editor.stepSize:8);font.family:Qt.platform.os==="windows"?"Consolas":"DejaVu Sans Mono";font.pixelSize:AppStyle.Typography.px(13);padding:6
+                wrapMode:wrap.checked?TextEdit.Wrap:TextEdit.NoWrap;tabStopDistance:fontMetrics.averageCharacterWidth*editor.tabColumns;font.family:Qt.platform.os==="windows"?"Consolas":"DejaVu Sans Mono";font.pixelSize:AppStyle.Typography.px(13);padding:6
                 background:Rectangle {color:AppStyle.Theme.color("#151515")}
                 // Colouring the text says it changed too, so the text itself is compared until it did.
                 onTextChanged:if(!editor.loading && editor.loaded && !editor.dirty && area.text!==editor.unchangedText)editor.dirty=true
@@ -325,24 +349,31 @@ Item {
             UiLabel {text:editor.safe(editor.path);textFormat:Text.PlainText;elide:Text.ElideMiddle;Layout.maximumWidth:320;font.pixelSize:AppStyle.Typography.px(11);color:AppStyle.Theme.color("#aaaaaa")}
         }
     }
+    // The files open in the editor's other tabs, in every window.
+    readonly property var otherDocuments:(host && host.hub?[].concat(...host.hub.editorWindows.map(w=>w.documents)):host?host.documents:[]).filter(d=>d!==editor && d.loaded)
+    EditorCompare {id:compareView;objectName:"EditorComparison";anchors.fill:parent;editor:editor}
+    EditorCompareWith {id:compareWith;editor:editor}
+    UiFileDialog {id:compareLocal;title:"Compare with a file on this computer";fileMode:NativeDialogs.FileDialog.OpenFile;onAccepted:compareView.showLocal(editor.manager.local_file_path(selectedFile.toString()))}
     UiFileDialog {id:localDialog;title:"Save a local copy";fileMode:NativeDialogs.FileDialog.SaveFile;onAccepted:editor.saveLocal(selectedFile.toString())}
     UiDialog {id:conflictDialog;parent:Controls.Overlay.overlay;anchors.centerIn:parent;modal:true;width:Math.min(520,parent.width-40);title:"File changed on the server";standardButtons:Dialog.NoButton;closePolicy:Popup.CloseOnEscape
         contentItem:ColumnLayout {spacing:AppStyle.Density.gap
             UiLabel {id:conflictText;textFormat:Text.PlainText;wrapMode:Text.WordWrap;Layout.fillWidth:true}
-            UiLabel {text:"Overwrite replaces the server's version with yours. Reload discards your edits. Keep editing lets you save a local copy first.";textFormat:Text.PlainText;wrapMode:Text.WordWrap;Layout.fillWidth:true;font.pixelSize:AppStyle.Typography.px(11);color:AppStyle.Theme.color("#aaaaaa")}
+            UiLabel {text:"Overwrite replaces the server's version with yours. Reload discards your edits. Compare shows the two beside each other. Keep editing lets you save a local copy first.";textFormat:Text.PlainText;wrapMode:Text.WordWrap;Layout.fillWidth:true;font.pixelSize:AppStyle.Typography.px(11);color:AppStyle.Theme.color("#aaaaaa")}
             RowLayout {Layout.alignment:Qt.AlignHCenter
                 IconButton {symbol:"accept";text:"Overwrite";onClicked:editor.resolveConflict("overwrite")}
                 IconButton {symbol:"refresh";text:"Reload";onClicked:editor.resolveConflict("reload")}
+                IconButton {objectName:"ConflictCompare";symbol:"transfer";text:"Compare";onClicked:{editor.resolveConflict("keep");compareView.showServer()}}
                 IconButton {symbol:"close";text:"Keep editing";onClicked:editor.resolveConflict("keep")}
             }
         }
     }
     UiDialog {id:unsavedDialog;parent:Controls.Overlay.overlay;anchors.centerIn:parent;modal:true;width:Math.min(460,parent.width-40);title:"Unsaved changes";standardButtons:Dialog.NoButton;closePolicy:Popup.CloseOnEscape;onRejected:editor.stayOpen()
         contentItem:ColumnLayout {spacing:AppStyle.Density.gap
-            UiLabel {text:"Save your changes to "+editor.safe(editor.fileName)+"?";textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere;Layout.fillWidth:true}
+            UiLabel {text:"Save your changes to "+editor.safe(editor.fileName)+"?";textFormat:Text.PlainText;wrapMode:Text.Wrap;Layout.fillWidth:true}
             RowLayout {Layout.alignment:Qt.AlignHCenter
                 IconButton {symbol:"save";text:"Save";onClicked:editor.answerUnsaved("save")}
                 IconButton {symbol:"delete";text:"Discard";onClicked:editor.answerUnsaved("discard")}
+                IconButton {objectName:"UnsavedPreview";symbol:"view";text:"Preview changes";onClicked:{editor.answerUnsaved("cancel");compareView.showSaved()}}
                 IconButton {symbol:"cancel";text:"Cancel";onClicked:editor.answerUnsaved("cancel")}
             }
         }

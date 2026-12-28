@@ -1,5 +1,35 @@
 # Release notes
 
+## 0.9.2
+
+### Fixed
+
+- **Linux: LinXTerm knows the SSH servers you already trust.** Ubuntu, Kubuntu and Debian store the names in `known_hosts`
+  hashed, and 0.9.0 and 0.9.1 did not recognise those. The file browser, tunnels, databases reached through SSH and reports
+  asked about a server's fingerprint at every connection. They also asked about a server whose key had changed, where they
+  should have refused it. If you use LinXTerm on Linux, please update. Windows was not affected.
+- **Windows: a remote desktop's password is remembered with every kind of server.** Some servers, KDE's among them, never say
+  that the sign-in is complete. Their tab stood at "signing in", asked for the password every time, and could not use every
+  screen, resize with the window or connect again.
+- A remote desktop with one screen of its own size, as KDE's has, stays in its tab. In a session set to open on every screen
+  it covered one screen and left an empty tab on the other.
+- Windows: such a desktop fits its tab from the start, in its own shape. It was cut off until you went to fullscreen and back.
+- A remote desktop that you signed out of, or that another connection took over, is not connected again by itself.
+- After **Disconnect**, a remote desktop's tab has one bar, with **Reconnect…** in it.
+- The VPN window shows that a password is kept, and a new one you type there replaces it.
+- AI agents: a page in the installed Chrome no longer jumps to another size when an agent takes a picture of it. Clicks and keys
+  sent quickly keep their order, and a Chrome tab opened while an agent has control can be used.
+
+### New
+
+- **The text editor compares.** **Preview changes** shows what you changed before you save it, and single changes can be put
+  back. **Compare…** puts your text beside the file as it is on the server now, another remote file, a file on this computer
+  or another open one. The file panel's menu compares two files you chose.
+- **Remember this server.** The question about an SSH server's fingerprint has this choice beside **Accept once**.
+- A session connects the VPN it goes through by itself when you open it, if that VPN's password is kept. You only answer what
+  the VPN asks, such as a one-time code.
+- Comparing two text files under **Tools** has no limit of 8,000 lines any more.
+
 ## 0.9.1
 
 ### Fixed

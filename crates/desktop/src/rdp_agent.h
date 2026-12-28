@@ -66,6 +66,13 @@ inline HWND input_window(HWND host){
     return host && host==screens_host()?screens_window():nullptr;
 }
 inline QSize surface_size(HWND host){RECT rect{};const auto window=input_window(host);if(window && GetClientRect(window,&rect))return QSize(rect.right,rect.bottom);return {};}
+// The window the control draws its picture in, inside the tab: larger than the tab when the picture is cut off.
+inline QSize picture_size(HWND host){
+    QSize result;
+    EnumChildWindows(host,[](HWND child,LPARAM data)->BOOL{wchar_t name[64]{};GetClassNameW(child,name,64);RECT rect{};
+        if(wcscmp(name,L"OPWindowClass")==0 && IsWindowVisible(child) && GetClientRect(child,&rect)){auto* size=reinterpret_cast<QSize*>(data);*size=size->expandedTo(QSize(rect.right,rect.bottom));}return TRUE;},reinterpret_cast<LPARAM>(&result));
+    return result;
+}
 inline bool available(HWND host){
     if(host && host==screens_host() && !inner_window(host)){const auto window=screens_window();return window && IsWindowVisible(window) && !IsIconic(GetAncestor(window,GA_ROOT));}
     return IsWindowVisible(host) && !IsIconic(GetAncestor(host,GA_ROOT));

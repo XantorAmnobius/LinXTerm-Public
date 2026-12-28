@@ -1255,7 +1255,7 @@ ApplicationWindow {
     function askForVpn(){
         const mine=root.vpnWaits.filter(w=>w.vpn===root.vpnWaitFor);if(!mine.length)return
         vpnDialog.openOn(root.vpnWaitFor,mine.length===1?root.sessionNamed(mine[0].session)+" goes through this VPN: connect it, and the session opens."
-            :mine.length+" sessions go through this VPN: connect it, and they open.")
+            :mine.length+" sessions go through this VPN: connect it, and they open.",true)
     }
     function sessionNamed(id){const s=sessions.find(s=>s.id===id);return s?s.name:"The session"}
     Timer {
@@ -1872,12 +1872,13 @@ ApplicationWindow {
             }
         }
         Rectangle {
-            visible:!root.fullscreen && !!root.activeTab && root.retry.enabled===true && ["waiting","attempting","stopped"].includes(root.retry.phase)
+            // Stopped, a remote desktop's own bar says why it ended and has Reconnect: no second bar.
+            visible:!root.fullscreen && !!root.activeTab && root.retry.enabled===true && ["waiting","attempting","stopped"].includes(root.retry.phase) && !(root.embeddedRdp && root.retry.phase==="stopped")
             Layout.fillWidth:true;Layout.preferredHeight:AppStyle.Density.height+8;color:AppStyle.Theme.color("#303b43")
             RowLayout {anchors.fill:parent;anchors.margins:4;spacing:7
                 PlainLabel {text:root.retry.phase==="waiting" ? "Reconnect in "+root.retry.seconds+" s · attempt "+(root.retry.attempts+1) : root.retry.phase==="attempting" ? "Reconnecting · attempt "+root.retry.attempts : "Automatic reconnect stopped";Layout.fillWidth:true;elide:Text.ElideRight}
                 IconButton {symbol:"stop";text:"Stop attempts";visible:root.retry.phase!=="stopped";onClicked:root.reconnectCall("stop")}
-                IconButton {objectName:"RetryReconnect";symbol:"reconnect";text:"Reconnect…";visible:root.retry.phase==="stopped";onClicked:root.embeddedRdp ? rdpView.signIn(rdpView.credentialUsername) : root.reconnectCall("resume")}
+                IconButton {objectName:"RetryReconnect";symbol:"reconnect";text:"Reconnect…";visible:root.retry.phase==="stopped";onClicked:root.reconnectCall("resume")}
                 IconButton {symbol:"home";text:"Attach";visible:!root.isPrimary;onClicked:workspace.attach(root.activeTab)}
             }
         }
@@ -3214,7 +3215,7 @@ Copyright © 2026 Xantor Amnobius. Free software under the MIT License."; textFo
         contentItem:ColumnLayout {spacing:AppStyle.Density.gap
             PlainLabel {text:root.sshPrompt.target || "";font.bold:true;Layout.fillWidth:true}
             ScrollView {Layout.fillWidth:true;Layout.fillHeight:true;clip:true;contentWidth:availableWidth
-                PlainLabel {text:root.sshPrompt.text || "";wrapMode:Text.WrapAnywhere;width:parent.width}
+                PlainLabel {text:root.sshPrompt.text || "";wrapMode:Text.Wrap;width:parent.width}
             }
             UiTextField {id:sshResponse;visible:root.sshPrompt.kind!=="host_key";Layout.fillWidth:true;echoMode:TextInput.Password;maximumLength:8192;onAccepted:root.answerSsh(text)}
             PlainLabel {visible:root.sshPrompt.kind==="keyboard_password";text:"Interactive authentication: this response is kept only for the current connection.";wrapMode:Text.WordWrap;Layout.fillWidth:true;color:root.muted}

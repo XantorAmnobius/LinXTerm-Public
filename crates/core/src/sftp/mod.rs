@@ -9,6 +9,7 @@ mod folder;
 mod forward;
 pub(crate) mod ftp;
 mod ftp_wire;
+mod known_hosts;
 mod monitor;
 mod remove;
 mod s3;

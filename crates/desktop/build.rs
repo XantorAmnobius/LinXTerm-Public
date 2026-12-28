@@ -154,6 +154,8 @@ fn main() {
             .qml_file("qml/ShortcutField.qml")
             .qml_file("qml/AuditDialog.qml")
             .qml_file("qml/EditorLanguagesDialog.qml")
+            .qml_file("qml/EditorCompare.qml")
+            .qml_file("qml/EditorCompareWith.qml")
             .qml_file("qml/EditorHelp.qml")
             .qml_file("qml/EditorHelpDialog.qml")
             .qml_file("qml/UiFolderDialog.qml")

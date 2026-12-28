@@ -645,15 +645,14 @@ impl Line {
             loads,
         })
     }
-    /// A PNG, in base64, of a part of what the page shows, `scale` times its size.
-    pub fn picture(&self, page: &Page, part: [f64; 4], scale: f64) -> Result<String, String> {
-        // The part is counted from the page's top, so it moves with what is scrolled to.
-        let view = self.view(page)?;
+    /// A PNG, in base64, of what the page shows, just as it is in its window. Asked for a part of it, or for another
+    /// size, Chrome draws the page that way in its window too, and a person sees it shrink or grow for a moment
+    ///: so LinXTerm cuts and scales the picture itself.
+    pub fn picture(&self, page: &Page) -> Result<String, String> {
         let shot = self.ask_page(
             page,
             "Page.captureScreenshot",
-            json!({"format":"png","captureBeyondViewport":false,
-                "clip":{"x":part[0] + view.scroll_x as f64,"y":part[1] + view.scroll_y as f64,"width":part[2],"height":part[3],"scale":scale}}),
+            json!({"format":"png","captureBeyondViewport":false}),
         )?;
         match shot["data"].as_str() {
             Some(data) if !data.is_empty() => Ok(data.into()),

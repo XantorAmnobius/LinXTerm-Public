@@ -19,7 +19,7 @@ notes](CHANGELOG.md) list what it can do and its known issues.
   once.
 - **Remote desktops.** RDP and VNC in tabs, with the clipboard, sound, printers, drives and every screen for RDP.
 - **Files.** SFTP, SCP, FTP and FTPS, Amazon S3 and this computer, in a side panel and in two-pane tabs, with a
-  transfer queue, folder comparing and synchronising, and a text editor.
+  transfer queue, folder comparing and synchronising, and a text editor that compares files.
 - **Monitoring.** Processor, memory, disks, network and processes of your servers, and scheduled reports with alerts.
 - **Networks.** SSH tunnels, proxies, and VPN connections that only LinXTerm uses: GlobalProtect, Cisco AnyConnect,
   FortiGate and WireGuard.

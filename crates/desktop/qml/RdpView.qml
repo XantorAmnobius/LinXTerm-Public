@@ -26,6 +26,8 @@ Item {
     readonly property string resolutionText: lastSnapshot.frame_width>0 ? lastSnapshot.frame_width+" × "+lastSnapshot.frame_height : ""
     readonly property string resizeText: !lastSnapshot.dynamic_resolution ? "Fixed resolution" : lastSnapshot.resize_error || (lastSnapshot.resize_state === "matched" ? "Matches tab" : lastSnapshot.resize_state === "waiting_for_server" ? "Waiting for display control" : lastSnapshot.resize_state === "server_kept_resolution" ? "Server kept its resolution; Fit scales the image" : "Updating resolution…")
     property bool fit: true
+    // Connected, or on its way.
+    readonly property bool live: !["ready","disconnected","error"].includes(state)
     readonly property bool windowVisible:Window.window && Window.window.visible && Window.window.visibility!==Window.Minimized
     readonly property bool fullscreen: Window.window && Window.window.visibility === Window.FullScreen
     function toggleFullscreen(){if(controller)controller.toggleFullscreen();else if(Window.window){if(fullscreen)Window.window.showNormal();else Window.window.showFullScreen()}}
@@ -47,10 +49,27 @@ Item {
         return list
     }
     function setAllScreens(on) {
+        if (on && lastSnapshot.keeps_size === true) { say(oneScreenOnly); return {ok:false,error:oneScreenOnly} }
         const value=call("screens",framebuffer ? {id:activeId,all:on,screens:on ? screenLayout() : []} : {id:activeId,all:on})
-        status=value.ok ? (on ? "On every screen. The bar at the top of the screen returns to one." : "Back on one screen.") : value.error
+        say(value.ok ? (on ? onEveryScreen : "Back on one screen.") : value.error)
         if (value.ok) { screensHidden=false; lastSnapshot=Object.assign({},lastSnapshot,{all_screens:on}) }
         return value
+    }
+    readonly property string onEveryScreen: "On every screen. The bar at the top of the screen returns to one."
+    // Something to tell the person, shown in the tab's bar for a while in place of the connection's state.
+    property string note: ""
+    function say(text) { note=text; noteEnds.restart() }
+    Timer { id:noteEnds; interval:15000; onTriggered:view.note="" }
+    // A remote computer with a screen of its own, such as KDE's, takes no notice of the screens here.
+    // On every screen its desktop covered one of them, with an empty tab left on the other.
+    readonly property string oneScreenOnly: "The remote computer sends one screen of its own size, so its desktop stays in this tab."
+    property double screensSince: 0
+    property string screensFrom: ""
+    function checkScreens() {
+        if (!allScreens || !screensSince || Date.now()-screensSince<8000) return
+        screensSince=0
+        const s=lastSnapshot, whole=s.frame_width>=s.whole_width && s.frame_height>=s.whole_height
+        if (s.whole_width>0 && !whole && s.frame_width+"x"+s.frame_height === screensFrom && setAllScreens(false).ok) say(oneScreenOnly)
     }
     // A session set to open on every screen goes there once connected, once for each connection.
     property string screensStartedFor: ""
@@ -59,7 +78,12 @@ Item {
         if (!tab || !tab.all_screens || allScreens || !canAllScreens) return
         const ready=framebuffer ? state === "connected" && lastSnapshot.frame_serial>0 : state === "logged_on"
         const key=activeId+":"+(lastSnapshot.generation || 0)
-        if (ready && screensStartedFor !== key) { screensStartedFor=key; setAllScreens(true) }
+        if (!ready || screensStartedFor === key) return
+        // Once it has taken a size from here, or has a size the session set: one that never does stays in its tab.
+        // Windows was told of every screen while connecting, and may be as large as them all already.
+        const s=lastSnapshot, whole=s.whole_width>0 && s.frame_width>=s.whole_width && s.frame_height>=s.whole_height
+        if (!whole && !["matched","fixed"].includes(s.resize_state) && s.keeps_size !== true) return
+        screensStartedFor=key; setAllScreens(true)
     }
     function minimizeScreens() { screensHidden=true; if (Window.window) Window.window.showMinimized() }
     // Worked out again on each sync: a binding does not notice what a function returns changing.
@@ -124,11 +148,13 @@ Item {
     }
     // Where an agent points, as a share of the desktop. On Windows the desktop is a window of its own
     // above everything drawn here, so there the arrow is in a small window above that one.
+    // Where the desktop is in its place here, as shares of it: a desktop with a size of its own keeps its shape.
+    readonly property var place: !framebuffer && lastSnapshot.place || [0,0,1,1]
     function followAgent(pointer) {
         const at=pointer || {x:0,y:0}
         if (framebuffer) { agentArrow.follow(pointer,at.x*remoteArea.width,at.y*remoteArea.height); return }
-        const place=viewport.mapToGlobal(at.x*viewport.width,at.y*viewport.height)
-        arrowWindow.placeX=place.x; arrowWindow.placeY=place.y
+        const spot=viewport.mapToGlobal((place[0]+at.x*place[2])*viewport.width,(place[1]+at.y*place[3])*viewport.height)
+        arrowWindow.placeX=spot.x; arrowWindow.placeY=spot.y
         nativeArrow.follow(pointer,arrowWindow.middle,arrowWindow.middle)
     }
     Window {
@@ -163,7 +189,7 @@ Item {
                 lastSnapshot=value; fit=value.fit !== false; status=value.ok ? value.message : value.error; state=value.state || "error"
                 frameSource=value.frame_serial>0 ? "image://rdp/"+activeId+"/"+value.generation+"/"+value.frame_serial : ""
                 followAgent(value.ok && !allScreens ? value.agent_pointer : null)
-                startOnScreens()
+                startOnScreens();checkScreens()
                 if(framebuffer && value.certificate && value.certificate.request_id && activeId+":"+value.certificate.request_id !== certificateHandledKey && !certificateDialog.visible && !blocked && !overlayBlocked()) {
                     certificateTarget=activeId;certificateDetails=value.certificate;certificateAnswered=false;certificateDialog.open()
                 }
@@ -172,8 +198,8 @@ Item {
     }
     // Another tab chosen takes the desktop off the screens first.
     property string screensTab: ""
-    onAllScreensChanged: screensTab=allScreens ? activeId : ""
-    onActiveIdChanged: { if (screensTab.length && screensTab !== activeId) { call("screens",{id:screensTab,all:false}); screensTab=""; screensHidden=false } status=""; frameSource=""; fit=true; credentialUsername=(tabs.find(t=>t.id===activeId) || {}).username || ""; sync() }
+    onAllScreensChanged: { screensTab=allScreens ? activeId : ""; screensSince=allScreens ? Date.now() : 0; screensFrom=lastSnapshot.frame_width+"x"+lastSnapshot.frame_height; if (!allScreens && note === onEveryScreen) say("Back on one screen.") }
+    onActiveIdChanged: { if (screensTab.length && screensTab !== activeId) { call("screens",{id:screensTab,all:false}); screensTab=""; screensHidden=false } status=""; note=""; frameSource=""; fit=true; credentialUsername=(tabs.find(t=>t.id===activeId) || {}).username || ""; sync() }
     onVisibleChanged: sync()
     onBlockedChanged: sync()
     // Back from minimized, the desktop returns to the screens.
@@ -200,14 +226,15 @@ Item {
                     MenuSeparator { visible:view.framebuffer; height:visible?implicitHeight:0 }
                     MenuItem { objectName:"rdpRefresh"; text:"Refresh the picture"; visible:view.framebuffer; height:visible?implicitHeight:0; onTriggered:view.refreshPicture() }
                 }
-                IconButton { symbol:"reconnect"; text:"Reconnect…"; enabled:view.state !== "connecting" && view.state !== "connected" && view.state !== "logged_on"; implicitHeight:AppStyle.Density.height; onClicked:view.signIn(view.credentialUsername) }
-                UiLabel { text:view.status; textFormat:Text.PlainText; Layout.fillWidth:true; elide:Text.ElideRight; font.pixelSize:AppStyle.Typography.px(11); color:AppStyle.Theme.color("#e2e6e9") }
+                // One of the two at a time: what can be done now.
+                IconButton { objectName:"rdpReconnect"; symbol:"reconnect"; text:view.state === "ready" ? "Connect…" : "Reconnect…"; visible:!view.live; implicitHeight:AppStyle.Density.height; onClicked:view.signIn(view.credentialUsername) }
+                UiLabel { objectName:"rdpStatus"; text:view.note || view.status; textFormat:Text.PlainText; Layout.fillWidth:true; elide:Text.ElideRight; font.pixelSize:AppStyle.Typography.px(11); color:AppStyle.Theme.color("#e2e6e9") }
                 UiLabel { text:view.resolutionText; visible:text.length>0; font.pixelSize:AppStyle.Typography.px(11); color:AppStyle.Theme.color("#d1dbe2"); ToolTip.visible:resolutionHover.containsMouse; ToolTip.delay:1000; ToolTip.text:view.resizeText; MouseArea { id:resolutionHover; anchors.fill:parent;hoverEnabled:true;acceptedButtons:Qt.NoButton } }
-                IconButton { symbol:"close"; text:"Disconnect"; implicitHeight:AppStyle.Density.height; onClicked: { const value=view.call("disconnect",{id:view.activeId}); view.status=value.ok ? value.message : value.error } }
+                IconButton { objectName:"rdpDisconnect"; symbol:"close"; text:"Disconnect"; visible:view.live; implicitHeight:AppStyle.Density.height; onClicked: { const value=view.call("disconnect",{id:view.activeId}); view.status=value.ok ? value.message : value.error } }
             }
         }
         Item { id:viewport; Layout.fillWidth:true; Layout.fillHeight:true; clip:true
-            Image {objectName:"RdpGlass";anchors.fill:parent;cache:false;visible:view.glassPicture>0;source:visible?"image://glass/"+view.activeId+"/"+view.glassPicture:""}
+            Image {objectName:"RdpGlass";x:view.place[0]*parent.width;y:view.place[1]*parent.height;width:view.place[2]*parent.width;height:view.place[3]*parent.height;cache:false;visible:view.glassPicture>0;source:visible?"image://glass/"+view.activeId+"/"+view.glassPicture:""}
             UiLabel { visible:!view.framebuffer || !view.frameSource.length; anchors.centerIn:parent; width:parent.width-50; horizontalAlignment:Text.AlignHCenter; wrapMode:Text.WordWrap; textFormat:Text.PlainText; text:view.status || "Embedded remote desktop"; color:AppStyle.Theme.color("#bbbbbb") }
             ScrollView {
                 anchors.fill:parent; visible:view.framebuffer && view.frameSource.length>0; clip:true

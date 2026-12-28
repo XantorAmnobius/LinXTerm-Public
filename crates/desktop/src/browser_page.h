@@ -92,26 +92,12 @@ inline QString browser_page_call(const QString& windowName,const QString& reques
         const auto whole=window->grabWindow();
         const double ratio=whole.width()/double(window->width());
         const auto place=view->mapRectToScene(view->boundingRect());
+        const auto shown=QRectF(place.x()*ratio,place.y()*ratio,place.width()*ratio,place.height()*ratio).toRect().intersected(whole.rect());
+        if(shown.isEmpty())return refuse("The page is not showing in its window.");
         // All of the page on show, or the part of it an agent asked to have enlarged.
-        const auto notes=a.value("notes").toObject();
-        const auto region=agent_notes_region(notes,place.size());
-        const auto part=QRectF((place.x()+region.x())*ratio,(place.y()+region.y())*ratio,region.width()*ratio,region.height()*ratio).toRect().intersected(whole.rect());
-        if(part.isEmpty())return refuse("The page is not showing in its window.");
-        const auto picture=whole.copy(part);
-        double scale=qMin(region.size()==place.size()?1.0:4.0,qMin(qBound(320,a.value("max_width").toInt(1280),1920)/region.width(),qBound(200,a.value("max_height").toInt(800),1200)/region.height()));
-        // Base64 of this has to fit the 4 MiB message to the adapter, with room for the rest.
-        for(int tries=0;tries<6;tries++,scale*=0.7) {
-            auto scaled=picture.scaled(qMax(1,qRound(region.width()*scale)),qMax(1,qRound(region.height()*scale)),Qt::IgnoreAspectRatio,Qt::SmoothTransformation);
-            agent_notes_draw(scaled,notes);
-            QByteArray png;
-            QBuffer buffer(&png);
-            buffer.open(QIODevice::WriteOnly);
-            if(!scaled.save(&buffer,"PNG"))return refuse("The screenshot could not be encoded.");
-            if(png.size()>2'900'000)continue;
-            return reply({{"ok",true},{"image_data",QString::fromLatin1(png.toBase64())},{"image_width",scaled.width()},{"image_height",scaled.height()},
-                {"window_active",window_in_front(window)}});
-        }
-        return refuse("The screenshot is too large to send.");
+        auto made=agent_notes_picture(whole.copy(shown),place.size(),a);
+        if(made.value("ok").toBool())made.insert("window_active",window_in_front(window));
+        return reply(made);
     }
     auto* surface=browser_page_surface(view);
     if(!surface)return refuse("The page cannot take input yet.");

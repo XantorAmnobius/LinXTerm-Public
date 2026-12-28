@@ -5,14 +5,14 @@ use crate::agent_picture::{zoom_asked, Region, Shot};
 use crate::browser::{page_words, PageControl, PageFrames, PageView, Reading, MOST_CONTROLS};
 use crate::chrome::{Line, Page};
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// Base64 of a picture has to fit the message to the adapter, with room for the rest.
-const MOST_PICTURE: usize = 3_800_000;
 const MOST_TEXT: usize = 65_536;
 
-/// Draws the pointer, grid and numbers on a PNG: Qt does it, as for LinXTerm's own browser.
+/// Makes an agent's picture of a PNG of the page: the part and size asked for, with the pointer, grid and numbers.
+/// Qt does it, as for LinXTerm's own browser.
 pub type Draw = dyn Fn(&str, &str) -> Option<Value> + Send + Sync;
 /// Whether an agent's click may lead to an address, or why not.
 pub type Allowed = dyn Fn(&str) -> Result<(), String> + Send + Sync;
@@ -27,8 +27,8 @@ pub struct Pointed {
 
 pub struct Work {
     pub line: Arc<Line>,
-    /// Chrome's own number for the window in this tab.
-    pub window: i64,
+    /// Chrome's own number for the window in this tab, 0 until Chrome has told it.
+    pub window: Arc<AtomicI64>,
     pub tab: String,
     pub frames: Arc<Mutex<PageFrames>>,
     pub pointed: Arc<Mutex<Option<Pointed>>>,
@@ -51,7 +51,7 @@ impl Work {
     fn pages(&self) -> Result<Vec<Page>, String> {
         self.line
             .windows()
-            .remove(&self.window)
+            .remove(&self.window.load(Ordering::SeqCst))
             .ok_or_else(|| "That browser tab has no page open.".into())
     }
     fn page(&self) -> Result<Page, String> {
@@ -91,6 +91,11 @@ impl Work {
     }
     /// Carries out one command. The answer is what the adapter is given, with `pointed` for the window.
     pub fn run(&self, command: &Value) -> Value {
+        // A tab that has just opened is told of a moment later.
+        let soon = Instant::now() + Duration::from_secs(9);
+        while self.window.load(Ordering::SeqCst) == 0 && Instant::now() < soon {
+            std::thread::sleep(Duration::from_millis(50));
+        }
         let guard = self.allowed.clone();
         // Where a click leads is checked for a while after it, as the approval list asks.
         self.line
@@ -313,8 +318,8 @@ impl Work {
             let taken = self.picture(
                 command,
                 &page,
+                &view,
                 &region,
-                part.is_some(),
                 found.as_ref(),
                 pointer.as_ref(),
             )?;
@@ -370,27 +375,11 @@ impl Work {
         &self,
         command: &Value,
         page: &Page,
+        view: &PageView,
         region: &Region,
-        part: bool,
         found: Option<&Found>,
         pointer: Option<&Pointed>,
     ) -> Result<Value, String> {
-        let most = |key: &str, usual: u64, low: f64, high: f64| {
-            (command[key].as_u64().unwrap_or(usual) as f64).clamp(low, high)
-        };
-        let (width, height) = (
-            most("max_width", 1280, 320.0, 1920.0),
-            most("max_height", 800, 200.0, 1200.0),
-        );
-        let mut scale = (if part { 4.0f64 } else { 1.0 })
-            .min(width / region.width)
-            .min(height / region.height);
-        let dense = self
-            .line
-            .run(page, "devicePixelRatio")?
-            .as_f64()
-            .filter(|d| *d > 0.0)
-            .unwrap_or(1.0);
         let marks: Vec<Value> = found
             .into_iter()
             .flat_map(|f| f.reading.controls.iter().enumerate())
@@ -398,21 +387,15 @@ impl Work {
             .map(|(at, c)| json!({"n":at + 1,"x":c.x,"y":c.y,"width":c.width,"height":c.height}))
             .collect();
         let cursor = pointer.filter(|_| command["cursor"] != false);
-        let notes = json!({"region":region,"grid":command["overlay"]=="grid","marks":marks,"cursor":cursor.map(|p| [p.x, p.y])});
-        for _ in 0..6 {
-            let png = self.line.picture(
-                page,
-                [region.x, region.y, region.width, region.height],
-                scale / dense,
-            )?;
-            let drawn =
-                (self.draw)(&png, &notes.to_string()).ok_or("The screenshot could not be read.")?;
-            if drawn["image_data"].as_str().map_or(0, str::len) <= MOST_PICTURE {
-                return Ok(drawn);
-            }
-            scale *= 0.7;
+        let asked = json!({"width":view.width,"height":view.height,"max_width":command["max_width"],"max_height":command["max_height"],
+            "notes":{"region":region,"grid":command["overlay"]=="grid","marks":marks,"cursor":cursor.map(|p| [p.x, p.y])}});
+        let png = self.line.picture(page)?;
+        let drawn =
+            (self.draw)(&png, &asked.to_string()).ok_or("The screenshot could not be read.")?;
+        match drawn["error"].as_str() {
+            Some(error) => Err(error.into()),
+            None => Ok(drawn),
         }
-        Err("The screenshot is too large to send.".into())
     }
     /// "button "Save"", as the answer names what a click hit.
     fn label(found: &Value) -> String {

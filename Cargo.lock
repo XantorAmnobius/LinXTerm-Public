@@ -2355,7 +2355,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "linxterm"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "cxx",
  "cxx-qt",
@@ -2370,7 +2370,7 @@ dependencies = [
 
 [[package]]
 name = "linxterm-cli"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "linxterm-core",
  "serde_json",
@@ -2379,7 +2379,7 @@ dependencies = [
 
 [[package]]
 name = "linxterm-core"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -2430,7 +2430,7 @@ dependencies = [
 
 [[package]]
 name = "linxterm-files"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "russh-sftp",
  "serde_json",
@@ -3671,6 +3671,7 @@ dependencies = [
  "salsa20",
  "scrypt",
  "sec1",
+ "sha1 0.11.0",
  "sha2 0.11.3",
  "sha3",
  "signature",

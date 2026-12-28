@@ -28,6 +28,10 @@ UiDialog {
     property var remembered:({})
     property string publicKey:""
     readonly property bool hasSecret:!!chosen && remembered[chosen.id]===true
+    // The box says how things stand: ticked while a password is kept, so that a new one typed replaces it
+    // once the VPN connects, as after a change of password at work.
+    onHasSecretChanged:rememberBox.checked=hasSecret
+    onChosenIdChanged:rememberBox.checked=hasSecret
     signal copyRequested(string text)
     modal:false;title:"VPN connections";standardButtons:Dialog.NoButton
     function call(name,args){return JSON.parse(manager.action(name,JSON.stringify(args||{})))}
@@ -115,8 +119,15 @@ UiDialog {
     // Opened for a session that goes through a VPN: that VPN is chosen, with why.
     property string openFor:""
     property string openNote:""
-    function openOn(id,text){openFor=id;openNote=text;if(visible){choose(id);note=text}else open()}
-    onOpened:{error="";note="";refresh();if(openFor.length){chosenId=openFor;note=openNote;openFor="";openNote=""}if(!chosen && profiles.length)chosenId=profiles[0].id;fill()}
+    // A session a person opened, whose VPN's password is kept: the VPN signs in by itself, as a remote desktop
+    // with a kept password does. A question, such as a one-time code, waits here for the person.
+    property bool openSignsIn:false
+    function openOn(id,text,signsIn){openFor=id;openNote=text;openSignsIn=signsIn===true;if(visible){choose(id);note=text;signInKept()}else open()}
+    function signInKept(){
+        const text=note,wanted=openSignsIn;openFor="";openNote="";openSignsIn=false
+        if(wanted && hasSecret && !active && connectVpn().ok)note=text
+    }
+    onOpened:{error="";note="";refresh();if(openFor.length){chosenId=openFor;note=openNote}if(!chosen && profiles.length)chosenId=profiles[0].id;fill();signInKept()}
     Timer {interval:500;repeat:true;running:dialog.visible;onTriggered:dialog.refresh()}
     contentItem:ColumnLayout {spacing:AppStyle.Density.gap
         UiLabel {text:"A VPN here is used only by what you point at it: its SOCKS5 port, or a port forwarded into it, on this computer alone. This computer's own network, routes and name servers stay as they are. Built in: GlobalProtect, Cisco AnyConnect, FortiGate SSL VPN and WireGuard.";textFormat:Text.PlainText;wrapMode:Text.WordWrap;Layout.fillWidth:true;font.pixelSize:AppStyle.Typography.px(11)}
@@ -216,7 +227,8 @@ UiDialog {
                                 IconButton {objectName:"VpnConnect";symbol:"connect";text:"Connect";onClicked:dialog.connectVpn()}
                             }
                             RowLayout {Layout.fillWidth:true;visible:!dialog.active
-                                UiCheckBox {id:rememberBox;objectName:"VpnRemember";visible:dialog.kind!=="wireguard";text:"Keep the password in the vault once it connects";Layout.fillWidth:true}
+                                UiCheckBox {id:rememberBox;objectName:"VpnRemember";visible:dialog.kind!=="wireguard";text:dialog.hasSecret?"The password is kept in the vault":"Keep the password in the vault once it connects";Layout.fillWidth:true
+                                    onToggled:if(!checked && dialog.hasSecret)dialog.forgetSecret()}
                                 IconButton {objectName:"VpnForgetPassword";visible:dialog.hasSecret;symbol:"delete";text:dialog.kind==="wireguard"?"Forget the keys":"Forget the password";onClicked:dialog.forgetSecret()}
                             }
                             // A question during sign-in, such as a one-time code, or a web sign-in.

@@ -246,76 +246,58 @@ pub struct DiffLine {
     pub text: String,
 }
 
-const MOST_COMPARED: usize = 8000;
-
-/// A line-by-line comparison. Lines common to both ends are set aside first, which is most of them
-/// in the usual case, and what remains is matched by longest common subsequence.
-pub fn compare(left: &str, right: &str) -> Result<Vec<DiffLine>, String> {
-    let a: Vec<&str> = left.lines().collect();
-    let b: Vec<&str> = right.lines().collect();
-    let mut start = 0;
-    while start < a.len() && start < b.len() && a[start] == b[start] {
-        start += 1;
-    }
-    let mut end = 0;
-    while end < a.len() - start
-        && end < b.len() - start
-        && a[a.len() - 1 - end] == b[b.len() - 1 - end]
-    {
-        end += 1;
-    }
-    let (x, y) = (&a[start..a.len() - end], &b[start..b.len() - end]);
-    if x.len() > MOST_COMPARED || y.len() > MOST_COMPARED {
-        return Err(format!(
-            "These files differ in more than {MOST_COMPARED} lines, too many to compare here."
-        ));
-    }
-    let mut table = vec![0u32; (x.len() + 1) * (y.len() + 1)];
-    let width = y.len() + 1;
-    for i in (0..x.len()).rev() {
-        for j in (0..y.len()).rev() {
-            table[i * width + j] = if x[i] == y[j] {
-                table[(i + 1) * width + j + 1] + 1
-            } else {
-                table[(i + 1) * width + j].max(table[i * width + j + 1])
-            };
-        }
-    }
+/// A line-by-line comparison: every line of both, in order, with those only one of them has marked.
+pub fn compare(left: &str, right: &str) -> Vec<DiffLine> {
+    let tidy = |text: &str| {
+        text.strip_suffix('\n')
+            .unwrap_or(text)
+            .replace("\r\n", "\n")
+    };
+    let (left, right) = (tidy(left), tidy(right));
+    let lines = |text: &'_ str| text.split('\n').count() * usize::from(!text.is_empty());
+    let (a, b): (Vec<&str>, Vec<&str>) = (
+        left.split('\n').take(lines(&left)).collect(),
+        right.split('\n').take(lines(&right)).collect(),
+    );
     let mut out = Vec::new();
-    let mut push = |kind, left, right, text: &str| {
+    let mut push = |kind, left: Option<usize>, right: Option<usize>, text: &str| {
         out.push(DiffLine {
             kind,
-            left,
-            right,
+            left: left.map(|n| n + 1),
+            right: right.map(|n| n + 1),
             text: text.chars().take(2000).collect(),
         })
     };
-    for (n, line) in a[..start].iter().enumerate() {
-        push("same", Some(n + 1), Some(n + 1), line);
-    }
     let (mut i, mut j) = (0, 0);
-    while i < x.len() || j < y.len() {
-        if i < x.len() && j < y.len() && x[i] == y[j] {
-            push("same", Some(start + i + 1), Some(start + j + 1), x[i]);
-            i += 1;
-            j += 1;
-        } else if j < y.len()
-            && (i == x.len() || table[i * width + j + 1] >= table[(i + 1) * width + j])
-        {
-            push("right", None, Some(start + j + 1), y[j]);
-            j += 1;
-        } else {
-            push("left", Some(start + i + 1), None, x[i]);
-            i += 1;
+    // An empty file has no line at all, where a text of its own would have an empty one.
+    let blocks = if a.is_empty() || b.is_empty() {
+        vec![crate::text_compare::Block {
+            left: 0,
+            left_count: a.len(),
+            right: 0,
+            right_count: b.len(),
+            pairs: Vec::new(),
+        }]
+    } else {
+        crate::text_compare::compare(&left, &right, false)
+    };
+    for block in blocks {
+        for (n, line) in a.iter().enumerate().take(block.left).skip(i) {
+            push("same", Some(n), Some(j + n - i), line);
+        }
+        (i, j) = (
+            (block.left + block.left_count).min(a.len()),
+            (block.right + block.right_count).min(b.len()),
+        );
+        for (n, line) in a.iter().enumerate().take(i).skip(block.left) {
+            push("left", Some(n), None, line);
+        }
+        for (n, line) in b.iter().enumerate().take(j).skip(block.right) {
+            push("right", None, Some(n), line);
         }
     }
-    for n in 0..end {
-        push(
-            "same",
-            Some(a.len() - end + n + 1),
-            Some(b.len() - end + n + 1),
-            a[a.len() - end + n],
-        );
+    for (n, line) in a.iter().enumerate().skip(i) {
+        push("same", Some(n), Some(j + n - i), line);
     }
-    Ok(out)
+    out
 }

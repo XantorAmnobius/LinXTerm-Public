@@ -78,6 +78,8 @@ Rectangle {
     function paneName(index){const c=choiceOf(index);return c==="local"?"this computer":tab(c).name || "the other tab"}
     function isLocal(id){return id===tabId || id===tabId+"#local" || protocolOf(id)==="file"}
     function say(text,bad){status=text;problem=!!bad;if(syncing && bad)syncProblems=syncProblems.concat([text])}
+    /// The one file chosen in a pane, which the other pane's menu offers to compare with.
+    function chosenFile(pane){return pane.canEditSelected && pane.snapshot.path?{target:pane.activeId,path:pane.join(pane.snapshot.path,pane.selectedName),name:pane.selectedName}:null}
     function paneOf(id){return panes.find(p=>p.activeId===id) || null}
     // What a pane's connection is, for its question: a second connection is to its server's tab.
     function originOf(id){return String(id).split("#")[0]}
@@ -432,7 +434,7 @@ Rectangle {
                         onActivated:function(i){files.choose(0,model[i].id);files.side=0}
                     }
                     SftpPanel {
-                        id:leftPane;paneMode:true;onTransfersRequested:files.showTransfers(leftPane);manager:files.manager;workspace:files.workspace
+                        id:leftPane;paneMode:true;otherFile:files.chosenFile(rightPane);onTransfersRequested:files.showTransfers(leftPane);manager:files.manager;workspace:files.workspace
                         Layout.fillWidth:true;Layout.fillHeight:true
                         activeId:files.tabId.length?files.paneId(0):""
                         sshSelected:files.tabId.length>0
@@ -462,7 +464,7 @@ Rectangle {
                         onActivated:function(i){files.choose(1,model[i].id);files.side=1}
                     }
                     SftpPanel {
-                        id:rightPane;paneMode:true;onTransfersRequested:files.showTransfers(rightPane);manager:files.manager;workspace:files.workspace
+                        id:rightPane;paneMode:true;otherOnLeft:true;otherFile:files.chosenFile(leftPane);onTransfersRequested:files.showTransfers(rightPane);manager:files.manager;workspace:files.workspace
                         Layout.fillWidth:true;Layout.fillHeight:true
                         activeId:files.tabId.length?files.paneId(1):""
                         sshSelected:files.tabId.length>0
@@ -603,7 +605,7 @@ Rectangle {
         onClosed:files.plan=null
         contentItem:ColumnLayout {
             spacing:15
-            UiLabel {text:files.question;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere;Layout.fillWidth:true;maximumLineCount:14;elide:Text.ElideRight}
+            UiLabel {text:files.question;textFormat:Text.PlainText;wrapMode:Text.Wrap;Layout.fillWidth:true;maximumLineCount:14;elide:Text.ElideRight}
             ColumnLayout {
                 visible:!!files.plan && files.plan.serverWay;Layout.fillWidth:true;spacing:2
                 UiRadioButton {objectName:"FileWayThrough";text:"Through this computer, in a folder here on the way";checked:!files.byServer;onToggled:if(checked)files.byServer=false}

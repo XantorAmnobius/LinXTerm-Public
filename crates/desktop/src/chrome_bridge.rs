@@ -14,6 +14,7 @@ use linxterm_core::outside_browser::{self, Here, Kind};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -52,9 +53,12 @@ struct Tab {
     stage: Stage,
     window: u64,
     title: String,
-    /// Chrome's own number for the window, known while control is on.
-    number: i64,
+    /// Chrome's own number for the window, known while control is on and 0 until then.
+    number: Arc<AtomicI64>,
     pointed: Arc<Mutex<Option<Pointed>>>,
+    /// The command an agent sent last, which the next one waits for: a key must not overtake the click
+    /// that says where it goes.
+    before: Option<std::thread::JoinHandle<()>>,
 }
 
 enum Phase {
@@ -439,9 +443,35 @@ impl ChromeState {
                         (Some(tab), Some(found)) => {
                             tab.window = found.window;
                             tab.title = found.title;
-                            tab.number = 0;
+                            tab.number = Arc::default();
                             tab.stage = Stage::Open;
                             profile.opening = None;
+                            // Opened while control was on already: agents need its number too.
+                            let line = profile.running.as_ref().and_then(|r| r.line.clone());
+                            if let Some(line) = line {
+                                let number = tab.number.clone();
+                                let others: Vec<i64> = tabs
+                                    .iter()
+                                    .filter(|other| **other != id)
+                                    .map(|other| self.tabs[other].number.load(Ordering::SeqCst))
+                                    .collect();
+                                std::thread::spawn(move || {
+                                    let end = Instant::now() + Duration::from_secs(8);
+                                    while Instant::now() < end {
+                                        // Chrome counts up, so the newest has the highest.
+                                        let new = line
+                                            .windows()
+                                            .into_keys()
+                                            .filter(|n| !others.contains(n))
+                                            .max();
+                                        if let Some(new) = new {
+                                            number.store(new, Ordering::SeqCst);
+                                            return;
+                                        }
+                                        std::thread::sleep(Duration::from_millis(100));
+                                    }
+                                });
+                            }
                         }
                         // Its tab was closed meanwhile.
                         (None, Some(found)) => {
@@ -622,7 +652,7 @@ impl ChromeState {
         if let Some(tab) = self.tabs.get_mut(id) {
             tab.window = seen.window;
             tab.title = seen.title;
-            tab.number = number;
+            tab.number = Arc::new(AtomicI64::new(number));
             tab.stage = Stage::Open;
         }
     }
@@ -813,8 +843,9 @@ impl qobject::SessionManager {
                 stage: Stage::Waiting,
                 window: 0,
                 title: String::new(),
-                number: 0,
+                number: Arc::default(),
                 pointed: Arc::default(),
+                before: None,
             },
         );
         Ok(())
@@ -1074,7 +1105,7 @@ impl qobject::SessionManager {
                     .and_then(|p| p.running.as_ref())
                     .and_then(|r| r.line.clone())
                     .ok_or("Chrome is not ready for agents yet. Try again in a moment.")?;
-                let (window, pointed) = (tab.number, tab.pointed.clone());
+                let (window, pointed) = (tab.number.clone(), tab.pointed.clone());
                 let work = Work {
                     line,
                     window,
@@ -1111,10 +1142,16 @@ impl qobject::SessionManager {
                 let (job, jobs) = (state.next_job, state.jobs.clone());
                 jobs.lock().unwrap().insert(job, None);
                 let command = value["command"].clone();
-                std::thread::spawn(move || {
-                    let answer = work.run(&command);
-                    jobs.lock().unwrap().insert(job, Some(answer));
-                });
+                if let Some(tab) = state.tabs.get_mut(&work.tab) {
+                    let before = tab.before.take();
+                    tab.before = Some(std::thread::spawn(move || {
+                        if let Some(before) = before {
+                            let _ = before.join();
+                        }
+                        let answer = work.run(&command);
+                        jobs.lock().unwrap().insert(job, Some(answer));
+                    }));
+                }
                 Ok(json!({ "job": job }))
             }
             "chrome_job" => {

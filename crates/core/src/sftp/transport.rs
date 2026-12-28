@@ -57,13 +57,15 @@ impl client::Handler for Verifier {
                     if line.split_whitespace().nth(3).and_then(|v|keys::parse_public_key_base64(v).ok()).is_some_and(|v|v==key){return Err("The SFTP server's host key is revoked. Connection refused.".into());}
                 }
             } else if let Err(error)=std::fs::metadata(&self.known_hosts) {if error.kind()!=std::io::ErrorKind::NotFound{return Err(format!("Cannot read the SSH known_hosts file: {error}"));}}
-            let recorded=keys::known_hosts::known_host_keys_path(&self.host,self.port,&self.known_hosts).map_err(|e|e.to_string())?;
+            let recorded=super::known_hosts::recorded(&self.known_hosts,&self.host,self.port)?;
             let remember=|shared:&Shared|{if let Ok(text)=key.to_openssh(){let mut parts=text.split(' ');if let (Some(kind),Some(data))=(parts.next(),parts.next()){shared.inner.lock().unwrap().host_key=Some(format!("{kind} {data}"));}}};
-            if recorded.iter().any(|(_,saved)|*saved==key){remember(&self.shared);return Ok(true);}
+            if recorded.contains(&key){remember(&self.shared);return Ok(true);}
             if !recorded.is_empty(){return Err("The SFTP host key differs from the saved SSH host key. Connection refused before authentication; verify the change with the administrator.".into());}
             let fingerprint=key.fingerprint(HashAlg::Sha256).to_string();
-            let answer=self.shared.prompt("host_key",&format!("{}:{}",self.host,self.port),"Verify this SSH host-key fingerprint before connecting. Accept once does not update known_hosts.",&fingerprint,false).await?;
-            let accepted=answer.as_str()=="accept_once";
+            let answer=self.shared.prompt("host_key",&format!("{}:{}",self.host,self.port),"This computer does not know this SSH server's key yet. Compare its fingerprint with the one the server's administrator gives. Remembering it saves it in known_hosts, as ssh does; accepting it once does not.",&fingerprint,false).await?;
+            // The person's own choice: agents' answers never get here with it.
+            if answer.as_str()=="accept_always"{super::known_hosts::remember(&self.known_hosts,&self.host,self.port,&key)?;}
+            let accepted=matches!(answer.as_str(),"accept_once"|"accept_always");
             if accepted{remember(&self.shared);}
             Ok(accepted)
         }.await;
@@ -124,11 +126,11 @@ fn config(
     // Match OpenSSH's known-host algorithm preference. A server can legitimately
     // offer several host keys; prefer an independently pinned algorithm without
     // accepting a different key or weakening the verifier below.
-    if let Ok(recorded) = keys::known_hosts::known_host_keys_path(host, port, known_hosts) {
+    if let Ok(recorded) = super::known_hosts::recorded(known_hosts, host, port) {
         if !recorded.is_empty() {
             let mut algorithms = config.preferred.key.to_vec();
             algorithms.sort_by_key(|algorithm| {
-                !recorded.iter().any(|(_, key)| {
+                !recorded.iter().any(|key| {
                     let saved = key.algorithm();
                     saved == *algorithm
                         || (matches!(saved, keys::Algorithm::Rsa { .. })

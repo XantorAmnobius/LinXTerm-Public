@@ -1869,7 +1869,7 @@ pub fn features() -> Vec<Feature> {
         (
             "Files",
             AVAILABLE,
-            "SFTP, SCP, FTP and FTPS, Amazon S3 and this computer in the file panel and in two-pane File tabs, with a transfer queue, dragging between panes, two folders of one server side by side, comparing and synchronising folders, copying straight between servers, mirroring with a preview of every deletion, and a text editor with tabs that knows a file's language, keeps its indenting and shows its colours, for 38 languages and those a person adds",
+            "SFTP, SCP, FTP and FTPS, Amazon S3 and this computer in the file panel and in two-pane File tabs, with a transfer queue, dragging between panes, two folders of one server side by side, comparing and synchronising folders, copying straight between servers, mirroring with a preview of every deletion, and a text editor with tabs that shows what changed before it is saved, compares a file with the one on the server, on another system or on this computer, knows a file's language, keeps its indenting and shows its colours, for 38 languages and those a person adds",
         ),
         (
             "Remote monitoring",
@@ -1947,9 +1947,24 @@ pub fn features() -> Vec<Feature> {
             "The Unix environments on this computer (Git for Windows, MSYS2, Cygwin, WSL, or Linux itself) as shells in tabs, packages searched, installed, removed and updated with their own manager in a tab, and BusyBox for Windows downloaded on request and checked against its published SHA-256",
         ),
         (
-            "Updates and signing",
+            "Updates",
+            AVAILABLE,
+            "Updating LinXTerm from within it: a manifest signed with Ed25519, at an address built in or set in Configuration, checked only when asked or at start if chosen, each package downloaded and checked by size and SHA-256 and installed by the person, with the built-in tools pinned per release; on Ubuntu and Kubuntu, LinXTerm's own update source brings new versions with the system's updates",
+        ),
+        (
+            "Signing on Linux",
             MORE_TO_COME,
-            "Updating LinXTerm from within it: a manifest signed with Ed25519, at an address built in or set in Configuration, checked only when asked or at start if chosen, each package downloaded and checked by size and SHA-256 and installed by the person, with the built-in tools pinned per release; signed programs and packages remain",
+            "Ubuntu's own updates check LinXTerm: its update source is signed with LinXTerm's key, whose fingerprint is published, and apt refuses a list or a package that was changed on the way; signatures on the AppImage and on the other downloads, which have published SHA-256 checksums today, remain",
+        ),
+        (
+            "Signing on Windows",
+            PLANNED,
+            "Today the programs carry LinXTerm's name and version but no signature, so Windows says at the first start that the publisher is unknown, and each download has a published SHA-256 to check. Two ways are prepared: SignPath Foundation, which signs open-source programs free of charge under its own name, and is asked once LinXTerm has been in use for a while; and LinXTerm in the Microsoft Store, where Microsoft signs it, built and checked and waiting for version 1.0. A new signature does not end Windows' warning at once, a Store installation has none",
+        ),
+        (
+            "Signing on the Mac",
+            PLANNED,
+            "Today the preview for Apple silicon has no signature Apple knows, so macOS asks a person to allow each new version once, under Privacy & Security, and can ask again about passwords kept in the Keychain. A signature with an Apple Developer ID and Apple's own check of each version, called notarising, end both; they need a paid developer account",
         ),
         (
             "VPN connections",
@@ -1991,6 +2006,7 @@ pub mod terminal_colors;
 pub mod terminal_compat;
 pub mod terminal_input;
 pub mod terminal_log;
+pub mod text_compare;
 
 pub mod desktop;
 pub mod import;

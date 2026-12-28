@@ -258,7 +258,7 @@ impl qobject::SessionManager {
     }
 
     /// Open file connections a download can be sent to.
-    fn browser_targets(&self) -> Vec<Value> {
+    pub(super) fn browser_targets(&self) -> Vec<Value> {
         self.rust()
             .files
             .iter()

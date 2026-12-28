@@ -389,10 +389,30 @@ struct Session final : IDispatch {
     ULONGLONG targetChanged=0,lastAttempt=0;
     HRESULT resizeResult=S_OK;
     int resizeAttempts=0,targetAttempts=0;
+    /// Whether the remote computer takes the sizes asked for here. KDE's server, for one, shows the
+    /// screen it has, in that screen's own size: it agrees to the size at connection, and a second later has its own.
+    bool followed=false;
+    bool keepsSize() const {
+        if(!remoteSize.isValid() || (state!="connected" && state!="logged_on"))return false;
+        if(!dynamic)return true;
+        // Told of every screen while connecting, one that follows can start as large as them all, for a moment.
+        return !followed && GetTickCount64()-connectedAt>=1500 && remoteSize!=QSize(GetSystemMetrics(SM_CXVIRTUALSCREEN),GetSystemMetrics(SM_CYVIRTUALSCREEN));
+    }
+    /// The control works out how to shrink the picture only when its window changes size. A desktop that takes its own
+    /// size after connecting was drawn as large as it is, cut off by the tab, until the person changed the size of
+    /// LinXTerm's window (seen with KDE's server, 27 December 2026). So a picture still too large is looked for, and
+    /// the window made a pixel narrower for a moment, three times at most after each change.
+    int refits=0;
+    ULONGLONG refitAt=0;
+    void refitSoon() { refits=0;refitAt=GetTickCount64(); }
     quint64 generation=0;
     long disconnectReason=0,extendedDisconnectReason=0;
     /// Set when the person pressed Disconnect, so that ending is not reported as a problem.
     bool userDisconnect=false;
+    /// Some remote computers never say that a sign-in is complete: when this one connected, and
+    /// whether it said that the sign-in failed. endedThere: it was ended on purpose, so it is not connected again.
+    ULONGLONG connectedAt=0;
+    bool signInFailed=false, endedThere=false;
     /// Several screens: whether the control was told it may use them, whether it is asked to, whether
     /// its own fullscreen window is up, and what its connection bar asked of LinXTerm since last read.
     bool multimon=false, allScreens=false, controlFullscreen=false, minimizeAsked=false, screensOwned=false, screensBehind=false;
@@ -426,30 +446,24 @@ struct Session final : IDispatch {
             controlFullscreen=false;screensOwned=false;
             if(linxterm_rdp_agent::screens_host()==host)linxterm_rdp_agent::screens_host()=nullptr;
             // Back inside LinXTerm's window: the tab's own size is asked for again.
-            allScreens=false;targetChanged=0;targetAttempts=0;lastAttempt=0;resizeResult=S_OK;
+            allScreens=false;targetChanged=0;targetAttempts=0;lastAttempt=0;resizeResult=S_OK;refitSoon();
         }
         // OnRequestContainerMinimize: the minimize button of the control's bar across the screens.
         if (id==14) minimizeAsked=true;
         if (id==4 && controlFullscreen) {allScreens=false;leaveSoon();}
         if (id==1) { state="connecting"; message="Connecting..."; }
-        if (id==2) { state="connected"; message="RDP transport connected; waiting for logon."; }
-        if (id==3) {
-            state="logged_on"; message="Remote desktop connected."; sentSize={};lastAttempt=0;
-            if(controlFullscreen && !allScreens)leaveSoon();
-            // A reconnect that gets the size it asked for may never report a size change, so the
-            // size agreed at connection stands until one arrives. Without it the tab kept asking for
-            // a resize, which the control refuses with 0x8000ffff.
-            if (!remoteSize.isValid()) {
-                const QSize agreed(int(getNumber(control,L"DesktopWidth")),int(getNumber(control,L"DesktopHeight")));
-                if (agreed.width()>0 && agreed.height()>0) remoteSize=agreed;
-            }
-        }
+        if (id==2) { state="connected"; message="Connected; waiting for the sign-in."; connectedAt=GetTickCount64(); }
+        if (id==3) signedIn();
+        // OnLogonError: 0 to 2 are a refused account, a password to change and any other refusal; -1, -6
+        // and -7 a session that may not be had. The rest only report how the sign-in goes on.
+        if (id==22 && ((code>=0 && code<=2) || code==-1 || code==-6 || code==-7)) signInFailed=true;
         if (id==4) {
             forgetChannel();
             state="disconnected";
             message.clear();
             const long extended=getNumber(control,L"ExtendedDisconnectReason");
             disconnectReason=code;extendedDisconnectReason=extended;
+            endedThere=!userDisconnect && code!=1 && (code==2 || extended==2 || extended==3 || extended==5 || extended==11 || extended==12);
             // Ending normally is said in plain words: the control describes some of these as "An
             // internal error has occurred". Reasons: 1 this computer, 2 the remote user, 3 the server;
             // extended: 2 and 12 signed out, 3 idle, 4 sign-in too slow, 5 replaced, 11 disconnected there.
@@ -460,6 +474,7 @@ struct Session final : IDispatch {
             else if (extended==4) message=QStringLiteral("Signing in took too long, so the remote computer disconnected.");
             else if (extended==5) message=QStringLiteral("Another connection took over this session.");
             else if (code==3 && extended==0) message=QStringLiteral("The remote computer ended the session.");
+            else if (code==4 && extended==0) message=QStringLiteral("The remote computer closed the connection without saying why. (reason 4)");
             else if (code==2055) message=QStringLiteral("The remote computer rejected the username or password.");
             else {
                 VARIANT parameters[2]={number(extended),number(code)}, description; VariantInit(&description);
@@ -474,11 +489,29 @@ struct Session final : IDispatch {
         }
         if (id==10) { state="error"; message=QStringLiteral("RDP fatal error %1.").arg(code); }
         if (id==11) message=QStringLiteral("RDP warning %1.").arg(code);
-        if (id==12 && args && args->cArgs==2) remoteSize=QSize(args->rgvarg[1].lVal,args->rgvarg[0].lVal);
+        if (id==12 && args && args->cArgs==2) {remoteSize=QSize(args->rgvarg[1].lVal,args->rgvarg[0].lVal);followed=remoteSize==target || remoteSize==sentSize;refitSoon();}
         // OnConfirmClose is an in/out VARIANT_BOOL*. Never veto a user-requested close.
         if (id==15 && args && args->cArgs && args->rgvarg[0].vt==(VT_BOOL|VT_BYREF)) *args->rgvarg[0].pboolVal=VARIANT_TRUE;
         return S_OK;
     }
+    void signedIn() {
+        state="logged_on"; message="Remote desktop connected."; sentSize={};lastAttempt=0;
+        if(controlFullscreen && !allScreens)leaveSoon();
+        // A reconnect that gets the size it asked for may never report a size change, so the
+        // size agreed at connection stands until one arrives. Without it the tab kept asking for
+        // a resize, which the control refuses with 0x8000ffff.
+        if (!remoteSize.isValid()) {
+            const QSize agreed(int(getNumber(control,L"DesktopWidth")),int(getNumber(control,L"DesktopHeight")));
+            if (agreed.width()>0 && agreed.height()>0) remoteSize=agreed;
+        }
+    }
+    /// A remote computer that never reports the sign-in, as xrdp and other servers do not, left the tab waiting for
+    /// ever: its password was not saved, and all screens, resizing and reconnecting stayed off. Up for this
+    /// long without a refusal, it counts as signed in.
+    void settleSignIn() {
+        if(state=="connected" && !signInFailed && connectedAt && GetTickCount64()-connectedAt>=SIGN_IN_SETTLES_MS && getNumber(control,L"Connected")==1)signedIn();
+    }
+    static constexpr ULONGLONG SIGN_IN_SETTLES_MS=8000;
     /// Leaves the control's own fullscreen once this event has returned.
     void leaveSoon() {
         AddRef();
@@ -712,6 +745,7 @@ inline QString native_rdp_action(const QString& command,const QString& payload,c
         else if (found->second->closing || !found->second->control) { result["ok"]=false; result["error"]="RDP tab is closing."; result["state"]="disconnected"; }
         else {
             auto& value=*found->second; HRESULT hr=S_OK;
+            value.settleSignIn();
             if(command=="agent_capture") {
                 if(value.state!="logged_on") {hr=E_ACCESSDENIED;}
                 else result=rdp_agent_image(linxterm_rdp_agent::capture(value.control,value.host),options);
@@ -728,8 +762,9 @@ inline QString native_rdp_action(const QString& command,const QString& payload,c
                 if (getNumber(value.control,L"Connected")!=0) hr=E_UNEXPECTED;
                 else {
                     ++value.generation;
-                    value.sentSize={};value.remoteSize={};value.resizeAttempts=0;value.targetAttempts=0;value.lastAttempt=0;value.resizeResult=S_OK;
+                    value.sentSize={};value.remoteSize={};value.followed=false;value.resizeAttempts=0;value.targetAttempts=0;value.lastAttempt=0;value.resizeResult=S_OK;
                     value.disconnectReason=0;value.extendedDisconnectReason=0;value.userDisconnect=false;
+                    value.connectedAt=0;value.signInFailed=false;value.endedThere=false;
                     // Negotiate the actual tab size before connecting, including reconnects; without
                     // dynamic resolution, the fixed size the session chose, or the tab's.
                     const QSize size=!value.dynamic && value.fixedSize.isValid()?value.fixedSize:value.target;
@@ -809,8 +844,24 @@ inline QString native_rdp_action(const QString& command,const QString& payload,c
                     SetParent(value.host,reinterpret_cast<HWND>(window->winId()));
                 }
                 int width=qRound(options.value("width").toDouble()*scale),height=qRound(options.value("height").toDouble()*scale);
+                int left=qRound(options.value("x").toDouble()*scale),top=qRound(options.value("y").toDouble()*scale);
                 const bool show=options.value("visible").toBool() && width>0 && height>0;
-                SetWindowPos(value.host,nullptr,qRound(options.value("x").toDouble()*scale),qRound(options.value("y").toDouble()*scale),width,height,SWP_NOACTIVATE|SWP_NOZORDER);
+                const auto tabSize=rdp_display_size(width,height);
+                if(value.remoteSize.isValid() && value.remoteSize==value.target && value.connectedAt && GetTickCount64()-value.connectedAt>=1500)value.followed=true;
+                // A desktop with a size of its own, larger than the tab: the control shrinks it to its window, each
+                // way by itself, which squashes it. So its window takes the desktop's shape, in the middle of the tab.
+                // Smaller than the tab, the control shows it as it is, in the middle.
+                const QRect place=value.fit && !value.allScreens && value.keepsSize()?rdp_place_in(value.remoteSize,QSize(width,height)):QRect(0,0,width,height);
+                if(show)result["place"]=QJsonArray{place.x()/double(width),place.y()/double(height),place.width()/double(width),place.height()/double(height)};
+                left+=place.x();top+=place.y();width=place.width();height=place.height();
+                RECT was{};GetClientRect(value.host,&was);
+                if(std::abs(was.right-width)>1 || was.bottom!=height)value.refitSoon();
+                int narrower=0;
+                if(show && value.fit && !value.allScreens && value.refits<3 && GetTickCount64()-value.refitAt>=600 && (value.state=="connected" || value.state=="logged_on")) {
+                    const QSize picture=linxterm_rdp_agent::picture_size(value.host);
+                    if(picture.width()>width+8 || picture.height()>height+8){narrower=1;++value.refits;value.refitAt=GetTickCount64();}
+                }
+                SetWindowPos(value.host,nullptr,left,top,width-narrower,height,SWP_NOACTIVATE|SWP_NOZORDER);
                 // An ended session's control is a blank white window: hidden, the tab shows why it ended.
                 const bool ended=value.state=="disconnected" || value.state=="error";
                 // A menu or dialog is drawn by LinXTerm, underneath this window, so it shows through
@@ -820,7 +871,7 @@ inline QString native_rdp_action(const QString& command,const QString& payload,c
                 // A tooltip has a hole too, though it leaves the desktop taking input.
                 QVector<NativeHole> holes;
                 if(show && !ended) for(const auto& entry:options.value("holes").toArray())
-                    holes.append(native_hole(entry.toObject(),scale,qRound(options.value("x").toDouble()*scale),qRound(options.value("y").toDouble()*scale)));
+                    holes.append(native_hole(entry.toObject(),scale,left,top));
                 const auto glass=linxterm_glass::behind(id,value.host,value.holes,0,holes,show && !ended && options.value("glass").toBool(),native_clear(options),
                     [&]{return linxterm_rdp_agent::capture(value.control,value.host);});
                 result["picture"]=glass.picture;result["picture_again"]=glass.again;
@@ -839,7 +890,6 @@ inline QString native_rdp_action(const QString& command,const QString& payload,c
                 }
                 ShowWindow(value.host,show && !ended?SW_SHOWNA:SW_HIDE);
                 // An agent's size holds until it asks to follow the tab again, and never exceeds the tab.
-                const auto tabSize=rdp_display_size(width,height);
                 const auto wanted=value.agentSize.isValid()?rdp_display_size(qMin(value.agentSize.width(),tabSize.width()),qMin(value.agentSize.height(),tabSize.height())):tabSize;const auto now=GetTickCount64();
                 if(value.minimizeAsked){result["minimize_asked"]=true;value.minimizeAsked=false;}
                 if(value.allScreens && value.controlFullscreen) {
@@ -885,7 +935,7 @@ inline QString native_rdp_action(const QString& command,const QString& payload,c
                 }
                 result["embedded"]=window && GetParent(value.host)==reinterpret_cast<HWND>(window->winId());
                 result["native_shown"]=bool(IsWindowVisible(value.host)); result["holes"]=value.holes.size(); result["width"]=width; result["height"]=height;
-                result["viewport_y"]=qRound(options.value("y").toDouble()*scale);
+                result["viewport_y"]=top;
             }
             const auto surface=linxterm_rdp_agent::surface_size(value.host);
             if(!result.contains("surface_width")){result["surface_width"]=surface.width();result["surface_height"]=surface.height();}result["visible"]=linxterm_rdp_agent::available(value.host) && !value.overlaid;result["generation"]=double(value.generation);result["file_helper"]=value.fileHelper;result["helper_drive"]=value.helperDrive.name();
@@ -902,14 +952,17 @@ inline QString native_rdp_action(const QString& command,const QString& payload,c
                     result["screens_place"]=QJsonArray{GetSystemMetrics(SM_XVIRTUALSCREEN),GetSystemMetrics(SM_YVIRTUALSCREEN),GetSystemMetrics(SM_CXVIRTUALSCREEN),GetSystemMetrics(SM_CYVIRTUALSCREEN)};
                 }
             }
-            result["credential_prompts_disabled"]=value.credentialPromptsDisabled;
+            result["credential_prompts_disabled"]=value.credentialPromptsDisabled;result["ended_there"]=value.endedThere;
             result["disconnect_reason"]=double(value.disconnectReason);result["extended_disconnect_reason"]=double(value.extendedDisconnectReason);
             result["frame_width"]=value.remoteSize.width();result["frame_height"]=value.remoteSize.height();
             result["target_width"]=value.target.width();result["target_height"]=value.target.height();
             result["dynamic_resolution"]=value.dynamic;result["desktop_scale"]=value.desktopScale;result["device_scale"]=value.deviceScale;result["keyboard_layout"]=value.keyboardLayout;result["resize_attempts"]=value.resizeAttempts;
             result["resize_error"]=FAILED(value.resizeResult)?failure(value.resizeResult):QString();
             result["resize_state"]=!value.dynamic ? "fixed" : value.remoteSize==value.target ? "matched" : FAILED(value.resizeResult) ? "failed" : value.targetAttempts>=RDP_RESIZE_TRIES ? "server_kept_resolution" : "pending";
-            result["fit"]=value.fit; if(!result.contains("ok"))result["ok"]=SUCCEEDED(hr); result["state"]=value.state; result["message"]=value.message;
+            // Asked every time and never followed: the remote computer keeps a size of its own.
+            result["keeps_size"]=value.dynamic && value.state=="logged_on" && value.remoteSize!=value.target && value.targetAttempts>=RDP_RESIZE_TRIES;
+            result["whole_width"]=GetSystemMetrics(SM_CXVIRTUALSCREEN);result["whole_height"]=GetSystemMetrics(SM_CYVIRTUALSCREEN);
+            result["refits"]=value.refits;result["fit"]=value.fit; if(!result.contains("ok"))result["ok"]=SUCCEEDED(hr); result["state"]=value.state; result["message"]=value.message;
             if(FAILED(hr) && !result.contains("error"))result["error"]=hr==HRESULT_FROM_WIN32(ERROR_NO_UNICODE_TRANSLATION)?QStringLiteral("Text contains a character unavailable in the Windows RDP keyboard layout. Nothing was typed for this text action."):failure(hr);
         }
     }

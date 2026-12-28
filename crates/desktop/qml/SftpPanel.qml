@@ -297,6 +297,7 @@ ColumnLayout {
     property string pendingTarget:""
     property string confirmation:""
     readonly property bool authenticationVisible:authentication.visible
+    readonly property bool rememberOffered:authentication.visible && rememberServer.visible
     function answerAuthentication(value) {
         const result=call("respond",{id:authTarget,request_id:authRequest.id},value)
         response.clear();if(result.ok){authAnswered=true;authentication.close();poll()}
@@ -465,6 +466,32 @@ ColumnLayout {
     readonly property bool canEditSelected:connected && selectedItems.length===1 && ["file","link"].includes(selectedEntry.kind)
     function openEditor(path,target){return workspace.openEditor(target || activeId,path)}
     function editSelected(){if(canEditSelected)openEditor(join(snapshot.path,selectedName))}
+    // Comparing files in the editor: two chosen here, the one chosen here with the one
+    // chosen in a File tab's other pane, or with the file the editor shows.
+    /// The file chosen in the other pane, as {target,path,name}, and whether that pane is the left one.
+    property var otherFile:null
+    property bool otherOnLeft:false
+    readonly property var chosenFiles:connected?listing.filter(e=>selectedItems.includes(e.name) && ["file","link"].includes(e.kind)):[]
+    readonly property bool twoChosen:chosenFiles.length===2 && selectedItems.length===2
+    readonly property var editorFile:{
+        const shown=workspace.editorWindow?workspace.editorWindow.currentDocument:null
+        return shown && canEditSelected && !(shown.target===activeId && shown.path===join(snapshot.path,selectedName))?shown:null
+    }
+    function compareFiles(left,right){
+        const opened=workspace.openEditor(right.target,right.path)
+        if(opened)opened.comparison.showRemote(left.target,left.path)
+        return opened
+    }
+    function compareChosen(){
+        const file=e=>({target:activeId,path:join(snapshot.path,e.name)})
+        if(twoChosen)return compareFiles(file(chosenFiles[0]),file(chosenFiles[1]))
+        if(!canEditSelected || !otherFile)return null
+        const here=file(selectedEntry);return otherOnLeft?compareFiles(otherFile,here):compareFiles(here,otherFile)
+    }
+    function compareWithEditor(){
+        const shown=editorFile;if(!shown)return null
+        shown.host.show(shown);shown.comparison.showRemote(activeId,join(snapshot.path,selectedName));return shown
+    }
     // Local files and folders for a transfer, chosen in LinXTerm's own picker; System dialog… there
     // opens the system's dialog for the same transfer instead.
     // A folder named as people write it: this computer's Windows paths with their drive letter first.
@@ -749,6 +776,8 @@ ColumnLayout {
         CompactMenuItem {text:"Open folder";icon.source:AppStyle.Theme.icon("folder");icon.color:"transparent";enabled:panel.connected && panel.selectedItems.length<=1 && ["directory","link"].includes(panel.selectedEntry.kind);onTriggered:panel.openSelected()}
         CompactMenuItem {text:panel.selectedItems.length>1?"Download "+panel.selectedItems.length+" items…":panel.selectedEntry.kind==="directory"?"Download folder…":"Download…";icon.source:AppStyle.Theme.icon("download");icon.color:"transparent";enabled:panel.canDownloadSelected;onTriggered:panel.downloadSelected()}
         CompactMenuItem {text:"Edit";icon.source:AppStyle.Theme.icon("edit");icon.color:"transparent";enabled:panel.canEditSelected;onTriggered:panel.editSelected()}
+        CompactMenuItem {objectName:"FileCompareChosen";text:panel.twoChosen?"Compare these two files":panel.otherFile?"Compare with \u201c"+panel.otherFile.name+"\u201d in the other pane":"";icon.source:AppStyle.Theme.icon("transfer");icon.color:"transparent";visible:panel.twoChosen || (panel.canEditSelected && !!panel.otherFile);height:visible?implicitHeight:0;onTriggered:panel.compareChosen()}
+        CompactMenuItem {objectName:"FileCompareEditor";text:panel.editorFile?"Compare with \u201c"+panel.editorFile.safe(panel.editorFile.fileName)+"\u201d in the editor":"";icon.source:AppStyle.Theme.icon("transfer");icon.color:"transparent";visible:!!panel.editorFile;height:visible?implicitHeight:0;onTriggered:panel.compareWithEditor()}
         CompactMenuItem {text:"Upload files…";icon.source:AppStyle.Theme.icon("upload");icon.color:"transparent";enabled:panel.connected;onTriggered:panel.pickLocal({kind:"upload",target:activeId,directory:snapshot.path})}
         // For the next folder or multiple transfers: copy what links point to, instead of leaving them out.
         CompactMenuItem {objectName:"followLinks";text:panel.followLinks?"Follow links in folder transfers: on":"Follow links in folder transfers: off";icon.source:panel.followLinks?AppStyle.Theme.icon("accept"):AppStyle.Theme.icon("transfer");enabled:!panel.ftpSelected;onTriggered:panel.followLinks=!panel.followLinks}
@@ -866,7 +895,7 @@ ColumnLayout {
     }
     UiDialog {id:confirmDialog;parent:Controls.Overlay.overlay;anchors.centerIn:parent;modal:true;width:Math.min(460,parent.width-40);title:"Confirm file operation";standardButtons:Dialog.NoButton
         contentItem:ColumnLayout {spacing:15
-            UiLabel {text:panel.confirmation;textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere;Layout.fillWidth:true;maximumLineCount:14;elide:Text.ElideRight}
+            UiLabel {text:panel.confirmation;textFormat:Text.PlainText;wrapMode:Text.Wrap;Layout.fillWidth:true;maximumLineCount:14;elide:Text.ElideRight}
             RowLayout {Layout.alignment:Qt.AlignHCenter
                 IconButton {symbol:"accept";text:panel.pendingOperation.op==="remove_tree"?"Delete":"Confirm";onClicked:panel.confirmPending()}
                 IconButton {symbol:"cancel";text:"Cancel";onClicked:confirmDialog.close()}
@@ -890,13 +919,13 @@ ColumnLayout {
         contentItem:ColumnLayout {spacing:AppStyle.Density.gap
             UiLabel {text:panel.authRequest.host || "";textFormat:Text.PlainText;font.bold:true;Layout.fillWidth:true}
             ScrollView {Layout.fillWidth:true;Layout.fillHeight:true;clip:true;contentWidth:availableWidth
-                UiLabel {text:(panel.authRequest.prompt || "")+(panel.authRequest.fingerprint ? "\n\n"+panel.authRequest.fingerprint : "");textFormat:Text.PlainText;wrapMode:Text.WrapAnywhere;width:parent.width}
+                UiLabel {text:(panel.authRequest.prompt || "")+(panel.authRequest.fingerprint ? "\n\n"+panel.authRequest.fingerprint : "");textFormat:Text.PlainText;wrapMode:Text.Wrap;width:parent.width}
             }
             UiTextField {id:response;visible:panel.authRequest.kind!=="host_key";Layout.fillWidth:true;maximumLength:8192;selectByMouse:true;echoMode:panel.authRequest.echo ? TextInput.Normal : TextInput.Password;onAccepted:authenticateButton.clicked()}
             UiLabel {visible:panel.authRequest.kind!=="host_key";text:"Used for this connection only; never saved in session files.";textFormat:Text.PlainText;wrapMode:Text.WordWrap;Layout.fillWidth:true;font.pixelSize:AppStyle.Typography.px(10);color:AppStyle.Theme.color("#aaaaaa")}
             RowLayout {Layout.alignment:Qt.AlignHCenter
                 IconButton {id:authenticateButton;symbol:"accept";text:panel.authRequest.kind==="host_key"?"Accept once":"Continue";onClicked:panel.submitAuthentication()}
-                IconButton {objectName:"AcceptAlways";visible:panel.authRequest.kind==="host_key" && (panel.authRequest.prompt || "").includes("certificate");symbol:"key";text:"Remember this certificate";onClicked:panel.answerAuthentication("accept_always")}
+                IconButton {id:rememberServer;objectName:"AcceptAlways";visible:panel.authRequest.kind==="host_key";symbol:"key";text:panel.ftpSelected?"Remember this certificate":"Remember this server";onClicked:panel.answerAuthentication("accept_always")}
                 IconButton {symbol:"cancel";text:panel.authRequest.kind==="host_key"?"Reject":"Cancel";onClicked:authentication.close()}
             }
         }

@@ -21,14 +21,13 @@
 // window of LinXTerm's own that holds Chrome's: it is moved, hidden and cut to shape as a tab needs,
 // while Chrome's window fills it. On Linux Chrome is drawn through an X server; see chrome_bridge.rs.
 
-// The agent's pointer, grid and numbers on a picture that Chrome made. May be called from any thread.
-inline QString chrome_notes(const QString& png,const QString& notes) {
+// What an agent gets of a picture that Chrome made of its page. May be called from any thread.
+inline QString chrome_notes(const QString& png,const QString& request) {
     QImage image;
     if(!image.loadFromData(QByteArray::fromBase64(png.toLatin1()),"PNG"))return {};
-    agent_notes_draw(image,QJsonDocument::fromJson(notes.toUtf8()).object());
-    QByteArray made;QBuffer buffer(&made);buffer.open(QIODevice::WriteOnly);
-    if(!image.save(&buffer,"PNG"))return {};
-    return QString::fromUtf8(QJsonDocument(QJsonObject{{"image_data",QString::fromLatin1(made.toBase64())},{"image_width",image.width()},{"image_height",image.height()}}).toJson(QJsonDocument::Compact));
+    const auto asked=QJsonDocument::fromJson(request.toUtf8()).object();
+    const auto made=agent_notes_picture(image,QSizeF(asked.value("width").toDouble(),asked.value("height").toDouble()),asked);
+    return QString::fromUtf8(QJsonDocument(made).toJson(QJsonDocument::Compact));
 }
 #ifdef Q_OS_WIN
 namespace linxterm_chrome {

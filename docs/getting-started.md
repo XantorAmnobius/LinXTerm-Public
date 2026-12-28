@@ -32,7 +32,7 @@ New versions then come with Ubuntu's own updates: see [Updates on Ubuntu](#updat
 a package from the Releases page:
 
 ```sh
-sudo apt install ./LinXTerm-0.9.1-Ubuntu-x64.deb
+sudo apt install ./LinXTerm-0.9.2-Ubuntu-x64.deb
 ```
 
 - The `.deb` with **CurrentQt** in its name is for 24.04. It carries a newer Qt, which the built-in browser needs for ad

@@ -311,7 +311,7 @@ impl qobject::SessionManager {
             "localtool_compare" => {
                 let left = read_for_compare(&text("left"))?;
                 let right = read_for_compare(&text("right"))?;
-                let lines = net_tools::compare(&left, &right)?;
+                let lines = net_tools::compare(&left, &right);
                 let changed = lines.iter().filter(|l| l.kind != "same").count();
                 Ok(json!({"lines":lines,"changed":changed}))
             }

@@ -90,6 +90,8 @@ struct Session {
     int remoteScale=0, displayScale=100, desktopScale=100, deviceScale=100;
     UINT32 keyboardLayout=0;
     bool authenticationFailed=false;
+    /// The remote computer ended the session on purpose, so it is not connected again.
+    bool endedThere=false;
     std::atomic<bool> stop{false}, done{true};
     std::thread worker;
     freerdp* instance=nullptr; // lifeMutex protects use by the GUI's cancellation path.
@@ -329,6 +331,16 @@ extern "C" int linxterm_rdp_channel_write(const char* tab,const unsigned char* d
     return 0;
 }
 namespace linxterm_linux_rdp {
+/// What the remote computer said when it ended the session on purpose; empty for anything else.
+static QString ended_there(UINT32 reason) {
+    switch(reason) {
+    case ERRINFO_LOGOFF_BY_USER: case ERRINFO_RPC_INITIATED_LOGOFF: return QStringLiteral("You signed out of the remote computer.");
+    case ERRINFO_RPC_INITIATED_DISCONNECT: case ERRINFO_RPC_INITIATED_DISCONNECT_BY_USER: return QStringLiteral("The session was disconnected from the remote computer; it is still signed in there.");
+    case ERRINFO_IDLE_TIMEOUT: return QStringLiteral("The remote computer disconnected the idle session.");
+    case ERRINFO_DISCONNECTED_BY_OTHER_CONNECTION: return QStringLiteral("Another connection took over this session.");
+    default: return {};
+    }
+}
 // FreeRDP frees and reloads every channel while connecting, through LoadChannels; a channel
 // added any earlier never reaches the server.
 BOOL loadChannels(freerdp* instance) {
@@ -593,12 +605,13 @@ void run(Session* value,QString username,QString password) {
         if(wait==WAIT_FAILED || !freerdp_check_event_handles(context)) break;
     }
     const UINT32 error=freerdp_get_last_error(context);
-    QString message=value->stop ? "Disconnected." : QStringLiteral("RDP ended: %1 (0x%2).").arg(QString::fromUtf8(freerdp_get_last_error_string(error))).arg(error,8,16,QChar('0'));
+    const QString there=value->stop ? QString() : ended_there(freerdp_error_info(instance));
+    QString message=value->stop ? "Disconnected." : !there.isEmpty() ? there : QStringLiteral("RDP ended: %1 (0x%2).").arg(QString::fromUtf8(freerdp_get_last_error_string(error))).arg(error,8,16,QChar('0'));
     {std::lock_guard<std::mutex> lock(value->mutex);if(value->refusedCertificate && !value->stop) message=QStringLiteral("The computer's certificate could not be checked, and this session is set not to connect then.");}
     freerdp_disconnect(instance);
     if(context->gdi) gdi_free(instance);
     {std::lock_guard<std::mutex> life(value->lifeMutex); value->instance=nullptr; freerdp_client_context_free(context);}
-    {std::lock_guard<std::mutex> lock(value->mutex);value->state=value->stop?"disconnected":"error";value->message=message;value->certificate={};value->clipboardReady=false;value->resizeReady=false;value->authenticationFailed=error==FREERDP_ERROR_AUTHENTICATION_FAILED;}
+    {std::lock_guard<std::mutex> lock(value->mutex);value->state=value->stop?"disconnected":"error";value->message=message;value->certificate={};value->clipboardReady=false;value->resizeReady=false;value->authenticationFailed=error==FREERDP_ERROR_AUTHENTICATION_FAILED;value->endedThere=!there.isEmpty();}
     value->done=true;
 }
 class ImageProvider final:public QQuickImageProvider {
@@ -631,7 +644,7 @@ QString linux_rdp_action(const QString& command,const QString& payload,const QSt
             if(!value->done) error="Disconnect this RDP connection before reconnecting.";
             else {
                 if(value->worker.joinable()) value->worker.join();
-                {std::lock_guard<std::mutex> lock(value->mutex);value->state="connecting";value->message="Connecting...";value->certificate={};value->frame={};value->serial=0;++value->generation;value->input.clear();value->pressed.clear();value->clip=nullptr;value->display=nullptr;value->trustPending=false;value->authRequests=0;value->authenticationFailed=false;value->resizeReady=false;value->clipboardReady=false;value->resizeError=CHANNEL_RC_OK;value->resizeAttempts=0;value->targetAttempts=0;}
+                {std::lock_guard<std::mutex> lock(value->mutex);value->state="connecting";value->message="Connecting...";value->certificate={};value->frame={};value->serial=0;++value->generation;value->input.clear();value->pressed.clear();value->clip=nullptr;value->display=nullptr;value->trustPending=false;value->authRequests=0;value->authenticationFailed=false;value->endedThere=false;value->resizeReady=false;value->clipboardReady=false;value->resizeError=CHANNEL_RC_OK;value->resizeAttempts=0;value->targetAttempts=0;}
                 value->stop=false;value->done=false;value->helperFolder=options.value("helper_folder").toString();
                 {std::lock_guard<std::mutex> lock(value->mutex);value->route=options.value("route").toObject();value->refusedCertificate=false;}
                 value->worker=std::thread(run,value.get(),options.value("username").toString(),password);
@@ -722,7 +735,7 @@ QString linux_rdp_action(const QString& command,const QString& payload,const QSt
         }
         {std::lock_guard<std::mutex> lock(value->mutex);
             result["ok"]=error.isEmpty();result["error"]=error;result["state"]=value->state;result["message"]=value->message;result["file_helper"]=value->options.value("settings").toObject().value("file_helper").toBool();
-            result["authentication_failed"]=value->authenticationFailed;
+            result["authentication_failed"]=value->authenticationFailed;result["ended_there"]=value->endedThere;
             result["embedded"]=true;result["visible"]=value->visible;result["fit"]=value->fit;if(!result.contains("frame_width")){result["frame_width"]=value->frame.width();result["frame_height"]=value->frame.height();}
             if(!result.contains("surface_width")){result["surface_width"]=value->frame.width();result["surface_height"]=value->frame.height();}
             result["frame_serial"]=double(value->serial);result["generation"]=double(value->generation);result["certificate"]=value->certificate;
@@ -732,6 +745,9 @@ QString linux_rdp_action(const QString& command,const QString& payload,const QSt
             result["dynamic_resolution"]=value->dynamic;result["desktop_scale"]=value->desktopScale;result["device_scale"]=value->deviceScale;result["keyboard_layout"]=value->keyboardLayout?QString::asprintf("%08X",value->keyboardLayout):QString();result["target_width"]=value->requestedSize.width();result["target_height"]=value->requestedSize.height();
             result["all_screens"]=value->allScreens;result["screens"]=int(QGuiApplication::screens().size());result["multi_screen"]=value->dynamic && value->resizeReady;
             result["remote_monitors"]=value->allScreens && value->frame.size()==value->requestedSize?value->sentMonitors:1;
+            // Asked every time and never followed: the remote computer keeps a size of its own.
+            result["keeps_size"]=value->dynamic && value->state=="connected" && !value->frame.isNull() && value->frame.size()!=value->requestedSize && value->targetAttempts>=RDP_RESIZE_TRIES;
+            result["whole_width"]=value->allScreens?value->requestedSize.width():0;result["whole_height"]=value->allScreens?value->requestedSize.height():0;
             QJsonArray monitors;for(size_t i=0;i<value->monitors.size();i++){const auto& p=value->monitors[i];monitors.append(QJsonObject{{"left",p.x()},{"top",p.y()},{"width",p.width()},{"height",p.height()},{"screen",value->monitorScreens[i]}});}
             result["monitors"]=monitors;
             result["resize_attempts"]=value->resizeAttempts;result["resize_error"]=value->resizeError ? QStringLiteral("Display update error %1").arg(value->resizeError) : QString();

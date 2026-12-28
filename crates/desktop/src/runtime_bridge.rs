@@ -452,6 +452,8 @@ impl qobject::SessionManager {
         let observe_desktops = self.rust().agent_bridge.is_some() && self.global_agent_enabled();
         for (id, session) in ids {
             let mut desktop_connection = None;
+            // A remote desktop signed out of, idle or taken over there is not connected again.
+            let mut ended_there = false;
             let (connected, ended, rejected) = if let Some((_, _, t)) =
                 self.rust().terminals.get(&id)
             {
@@ -484,6 +486,7 @@ impl qobject::SessionManager {
                     s["state"] == "connected"
                 };
                 let rejected = s["authentication_failed"] == true || s["disconnect_reason"] == 2055;
+                ended_there = s["ended_there"] == true;
                 if observe_desktops {
                     let phase = if rejected {
                         Phase::AuthenticationFailed
@@ -535,7 +538,7 @@ impl qobject::SessionManager {
             let retry = {
                 let mut owner = self.as_mut().rust_mut();
                 let runtime = owner.reconnects.entry(id.clone()).or_default();
-                if recording_ended {
+                if recording_ended || ended_there {
                     runtime.state.stop();
                 }
                 if rejected {

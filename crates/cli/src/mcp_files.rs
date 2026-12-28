@@ -105,7 +105,7 @@ impl Server {
             "respond_sftp" => {
                 object(a, &["connection_id", "request_id", "response"])?;
                 if a["response"] == "accept_always" {
-                    return Err("Only a person can tell LinXTerm to remember a certificate.".into());
+                    return Err("Only a person can tell LinXTerm to remember a certificate or a server's key.".into());
                 }
                 self.files
                     .get(string(a, "connection_id")?)

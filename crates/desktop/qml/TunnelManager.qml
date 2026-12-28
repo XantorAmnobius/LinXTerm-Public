@@ -88,6 +88,7 @@ UiDialog {
                             UiTextField {id:answer;visible:!!hostBox.modelData.challenge && hostBox.modelData.challenge.kind!=="host_key";Layout.fillWidth:true;echoMode:hostBox.modelData.challenge && hostBox.modelData.challenge.echo?TextInput.Normal:TextInput.Password;onAccepted:dialog.respond(hostBox.modelData.id,hostBox.modelData.challenge.id,text)}
                             Item {Layout.fillWidth:true;visible:!answer.visible}
                             IconButton {symbol:"cancel";text:hostBox.modelData.challenge && hostBox.modelData.challenge.kind==="host_key"?"Reject":"Cancel";onClicked:dialog.disconnect(hostBox.modelData.id)}
+                            IconButton {objectName:"TunnelRemember-"+hostBox.modelData.id;visible:!!hostBox.modelData.challenge && hostBox.modelData.challenge.kind==="host_key";symbol:"key";text:"Remember this server";onClicked:dialog.respond(hostBox.modelData.id,hostBox.modelData.challenge.id,"accept_always")}
                             // Not the button Enter presses, for a key nobody has looked at.
                             IconButton {symbol:hostBox.modelData.challenge && hostBox.modelData.challenge.kind==="host_key"?"key":"accept";text:hostBox.modelData.challenge && hostBox.modelData.challenge.kind==="host_key"?"Accept once":"Continue";onClicked:dialog.respond(hostBox.modelData.id,hostBox.modelData.challenge.id,hostBox.modelData.challenge.kind==="host_key"?"accept_once":answer.text)}
                         }

@@ -56,6 +56,21 @@ impl qobject::SessionManager {
                     .map(|l| l.id.clone())
                     .unwrap_or_default()))
             }
+            // Another text beside the editor's own: the differences alone.
+            "editor_compare" => Ok(json!(linxterm_core::text_compare::compare(
+                text("left"),
+                text("right"),
+                payload["ignore_space"] == true
+            ))),
+            "editor_open_local" => {
+                let opened = linxterm_core::office_tools::open_text(
+                    std::path::Path::new(text("path")),
+                    None,
+                )?;
+                Ok(json!(opened))
+            }
+            // The file connections a person has open, for choosing the other file.
+            "editor_places" => Ok(json!(self.browser_targets())),
             "editor_languages_text" => Ok(json!(Languages::text(folder)?)),
             "editor_languages_save" => {
                 Languages::save(folder, text("text"))?;

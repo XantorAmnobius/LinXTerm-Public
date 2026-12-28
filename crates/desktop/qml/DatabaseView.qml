@@ -346,6 +346,7 @@ Item {
                 IconButton {objectName:"DatabaseDriverDownload";visible:ask.driver;symbol:"download";text:"Download";onClicked:view.answerPassword("download")}
                 IconButton {objectName:"DatabaseDriverCancel";visible:ask.driver;symbol:"cancel";text:"Cancel";onClicked:view.answerPassword("cancel")}
                 IconButton {objectName:"DatabaseHostKeyAccept";visible:ask.hostKey;symbol:"accept";text:"Accept once";onClicked:view.answerPassword("accept_once")}
+                IconButton {objectName:"DatabaseHostKeyRemember";visible:ask.hostKey;symbol:"key";text:"Remember this server";onClicked:view.answerPassword("accept_always")}
                 IconButton {objectName:"DatabaseHostKeyRefuse";visible:ask.hostKey;symbol:"cancel";text:"Refuse";onClicked:view.answerPassword("reject")}
             }
         }
